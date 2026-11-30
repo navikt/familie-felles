@@ -1,5 +1,6 @@
 package no.nav.familie.felles.klient.retry
 
+import org.springframework.core.retry.RetryException
 import org.springframework.core.retry.RetryPolicy
 import org.springframework.core.retry.RetryTemplate
 import org.springframework.web.client.RestClientResponseException
@@ -43,10 +44,15 @@ abstract class RetryKlient(
         }
 
     /**
-     * Kjører [kall] og gjentar det etter reglene over. Når forsøkene er brukt opp, kastes den siste feilen uendret.
-     * Kontrollerte exceptions pakkes inn i [java.lang.reflect.UndeclaredThrowableException].
+     * Kjører [kall] og gjentar det etter reglene over.
+     * Når forsøkene er brukt opp, pakkes [RetryException] ut og den siste feilen kastes uendret.
      */
-    fun <T> kallMedRetry(kall: () -> T): T = retryTemplate.invoke(Supplier { kall() })
+    fun <T> kallMedRetry(kall: () -> T): T =
+        try {
+            retryTemplate.execute { kall() }
+        } catch (retryException: RetryException) {
+            throw retryException.cause
+        }
 
     private companion object {
         val MIDLERTIDIGE_FEIL_STATUSER = setOf(502, 503, 504)
