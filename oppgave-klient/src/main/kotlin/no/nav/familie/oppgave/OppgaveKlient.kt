@@ -1,5 +1,7 @@
 package no.nav.familie.oppgave
 
+import no.nav.familie.felles.klient.retry.RetryKlient
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppgave.modell.FinnOppgaverRequest
 import no.nav.familie.oppgave.modell.Oppgave
@@ -23,7 +25,8 @@ import java.util.UUID
 sealed class OppgaveKlient(
     private val url: URI,
     private val restClient: RestClient,
-) {
+    retryKlientProperties: RetryKlientProperties,
+) : RetryKlient(retryKlientProperties) {
     private val feilMapper = jacksonObjectMapper()
 
     fun finnOppgaver(
@@ -45,7 +48,8 @@ sealed class OppgaveKlient(
      * Oppretter en oppgave, eller henter den eksisterende oppgaven ved UUID-duplikat (HTTP 409 med oppgaveId).
      * Konsumenten må bruke samme request-UUID for samme logiske oppretting ved retry og etter omstart.
      * Serveren sammenligner bare UUID, ikke requestinnhold. En gjenfunnet oppgave returneres i sin nåværende tilstand.
-     * Klienten gjentar ikke POST automatisk. Feil ved gjenfinning sendes videre som feil fra GET-kallet.
+     * Klienten gjentar POST ved HTTP 502, 503 og 504. Konsumenten må derfor vurdere idempotens og konfliktatferd.
+     * HTTP 409 med oppgaveId henter den eksisterende oppgaven. Feil ved gjenfinning sendes videre som feil fra GET-kallet.
      * Ukjente enumverdier i POST-responsen eller GET etter 409 gir UGYLDIG_RESPONS selv om oppgaven er lagret.
      * Et nytt opprettingsforsøk må fortsatt bruke samme UUID.
      */
@@ -111,7 +115,7 @@ sealed class OppgaveKlient(
     ): T {
         val valgtKorrelasjonsId =
             korrelasjonsId ?: MDC.get(MDCConstants.MDC_CALL_ID) ?: UUID.randomUUID().toString()
-        return runCatching { kall(valgtKorrelasjonsId) }.fold(
+        return runCatching { kallMedRetry { kall(valgtKorrelasjonsId) } }.fold(
             onSuccess = { respons ->
                 respons ?: throw OppgaveException(operasjon, OppgaveFeiltype.UGYLDIG_RESPONS, null, valgtKorrelasjonsId)
             },
@@ -265,14 +269,17 @@ sealed class OppgaveKlient(
 class OppgaveOboKlient(
     url: URI,
     restClient: RestClient,
-) : OppgaveKlient(url, restClient)
+    retryKlientProperties: RetryKlientProperties = RetryKlientProperties(),
+) : OppgaveKlient(url, restClient, retryKlientProperties)
 
 class OppgaveHybridKlient(
     url: URI,
     restClient: RestClient,
-) : OppgaveKlient(url, restClient)
+    retryKlientProperties: RetryKlientProperties = RetryKlientProperties(),
+) : OppgaveKlient(url, restClient, retryKlientProperties)
 
 class OppgaveMaskinKlient(
     url: URI,
     restClient: RestClient,
-) : OppgaveKlient(url, restClient)
+    retryKlientProperties: RetryKlientProperties = RetryKlientProperties(),
+) : OppgaveKlient(url, restClient, retryKlientProperties)
