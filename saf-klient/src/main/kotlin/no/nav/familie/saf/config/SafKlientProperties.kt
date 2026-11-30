@@ -33,9 +33,9 @@ class SafKlientProperties(
     internal fun hentUrl(miljø: KlientMiljø?): String =
         url
             ?: when (miljø) {
-                PREPROD -> "https://saf-q2.dev-fss-pub.nais.io"
+                PREPROD -> "https://saf.intern.dev.nav.no"
 
-                PROD -> "https://saf.prod-fss-pub.nais.io"
+                PROD -> "https://saf.intern.nav.no"
 
                 null -> throw IllegalStateException(
                     "Konfigurer familie.felles.klient.miljo eller familie.felles.klient.saf.url",
