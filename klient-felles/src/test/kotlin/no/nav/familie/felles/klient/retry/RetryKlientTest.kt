@@ -18,13 +18,14 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Predicate
 
-class KlientRetryTest {
+class RetryKlientTest {
     @Test
     fun `suksess returnerer samme verdi`() {
         val forventet = Any()
 
-        assertThat(KlientRetry(retryKonfig()).utfør { forventet }).isSameAs(forventet)
+        assertThat(retryKlient().kallMedRetry { forventet }).isSameAs(forventet)
     }
 
     @ParameterizedTest
@@ -33,7 +34,7 @@ class KlientRetryTest {
         val antallKall = AtomicInteger()
 
         val resultat =
-            KlientRetry(retryKonfig()).utfør {
+            retryKlient().kallMedRetry {
                 if (antallKall.incrementAndGet() == 1) throw serverfeil(status)
                 "ferdig"
             }
@@ -52,7 +53,7 @@ class KlientRetryTest {
             val antallKall = AtomicInteger()
 
             assertThatThrownBy {
-                KlientRetry(retryKonfig()).utfør {
+                retryKlient().kallMedRetry {
                     antallKall.incrementAndGet()
                     throw feil
                 }
@@ -69,7 +70,7 @@ class KlientRetryTest {
         val antallKall = AtomicInteger()
 
         assertThatThrownBy {
-            KlientRetry(retryKonfig(maxRetries = maxRetries)).utfør {
+            retryKlient(retryKonfig(maxRetries = maxRetries)).kallMedRetry {
                 antallKall.incrementAndGet()
                 throw feil
             }
@@ -84,7 +85,7 @@ class KlientRetryTest {
         val antallKall = AtomicInteger()
 
         assertThatThrownBy {
-            KlientRetry(retryKonfig(enabled = false)).utfør {
+            retryKlient(retryKonfig(enabled = false)).kallMedRetry {
                 antallKall.incrementAndGet()
                 throw serverfeil(503)
             }
@@ -94,15 +95,40 @@ class KlientRetryTest {
     }
 
     @Test
-    fun `ventetiden er konstant med jitter på inntil en halv delay`() {
+    fun `ventetiden og jitteren dobles for hvert forsøk men blir aldri kortere enn delay`() {
         val backoff =
-            KlientRetry(retryKonfig(maxRetries = 2, delay = Duration.ofMillis(100)))
+            retryKlient(retryKonfig(maxRetries = 3, delay = Duration.ofMillis(100)))
                 .retryTemplate.retryPolicy.backOff
                 .start()
 
         assertThat(backoff.nextBackOff()).isBetween(100L, 150L)
-        assertThat(backoff.nextBackOff()).isBetween(100L, 150L)
+        assertThat(backoff.nextBackOff()).isBetween(100L, 300L)
+        assertThat(backoff.nextBackOff()).isBetween(200L, 600L)
         assertThat(backoff.nextBackOff()).isEqualTo(BackOffExecution.STOP)
+    }
+
+    @Test
+    fun `eget predikat erstatter standardpredikatet`() {
+        val klient = retryKlient(retryKonfig()) { it is IllegalStateException }
+
+        val antallKall = AtomicInteger()
+        val resultat =
+            klient.kallMedRetry {
+                if (antallKall.incrementAndGet() == 1) throw IllegalStateException("Midlertidig")
+                "ferdig"
+            }
+        assertThat(resultat).isEqualTo("ferdig")
+        assertThat(antallKall.get()).isEqualTo(2)
+
+        val feil = serverfeil(503)
+        antallKall.set(0)
+        assertThatThrownBy {
+            klient.kallMedRetry {
+                antallKall.incrementAndGet()
+                throw feil
+            }
+        }.isSameAs(feil)
+        assertThat(antallKall.get()).isEqualTo(1)
     }
 
     @Test
@@ -112,11 +138,11 @@ class KlientRetryTest {
         val sisteFeil = serverfeil(503)
         val fangetFeil = AtomicReference<Throwable?>()
         val avbruddsflaggSatt = AtomicBoolean()
-        val retry = KlientRetry(retryKonfig(maxRetries = 2, delay = Duration.ofSeconds(1)))
+        val retry = retryKlient(retryKonfig(maxRetries = 2, delay = Duration.ofSeconds(1)))
         val tråd =
             Thread {
                 try {
-                    retry.utfør {
+                    retry.kallMedRetry {
                         antallKall.incrementAndGet()
                         førsteKallUtført.countDown()
                         throw sisteFeil
@@ -153,7 +179,7 @@ class KlientRetryTest {
 
         try {
             assertThatThrownBy {
-                KlientRetry(retryKonfig(maxRetries = 2)).utfør {
+                retryKlient(retryKonfig(maxRetries = 2)).kallMedRetry {
                     antallKall.incrementAndGet()
                     throw feil
                 }
@@ -166,11 +192,18 @@ class KlientRetryTest {
         }
     }
 
+    private fun retryKlient(konfig: RetryKlientProperties = retryKonfig()) = object : RetryKlient(konfig) {}
+
+    private fun retryKlient(
+        konfig: RetryKlientProperties,
+        predicate: Predicate<Throwable>,
+    ) = object : RetryKlient(konfig, predicate) {}
+
     private fun retryKonfig(
         enabled: Boolean = true,
         maxRetries: Long = 1,
         delay: Duration = Duration.ofMillis(1),
-    ) = KlientRetryProperties(enabled, maxRetries, delay)
+    ) = RetryKlientProperties(enabled, maxRetries, delay)
 
     private fun serverfeil(status: Int) =
         HttpServerErrorException.create(

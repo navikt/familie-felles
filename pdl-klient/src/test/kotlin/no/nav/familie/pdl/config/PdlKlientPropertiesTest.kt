@@ -1,7 +1,7 @@
 package no.nav.familie.pdl.config
 
 import jakarta.validation.Validation
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -98,7 +98,7 @@ class PdlKlientPropertiesTest {
     fun `retry valideres som del av PDL-propertyene`() {
         assertThat(validator.validate(gyldigeProperties())).isEmpty()
 
-        val ugyldig = gyldigeProperties(retry = KlientRetryProperties(maxRetries = 6))
+        val ugyldig = gyldigeProperties(retry = RetryKlientProperties(maxRetries = 6))
         assertThat(validator.validate(ugyldig).map { it.propertyPath.toString() }).containsExactly("retry.maxRetries")
     }
 
@@ -120,6 +120,6 @@ class PdlKlientPropertiesTest {
         behandlingsnummer: String? = "B123",
         connectTimeout: Duration = Duration.ofSeconds(2),
         readTimeout: Duration = Duration.ofSeconds(10),
-        retry: KlientRetryProperties = KlientRetryProperties(),
+        retry: RetryKlientProperties = RetryKlientProperties(),
     ) = PdlKlientProperties(url, scope, behandlingsnummer, connectTimeout, readTimeout, retry)
 }

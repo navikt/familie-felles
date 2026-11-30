@@ -224,7 +224,7 @@ Klienten logger ikke selv. Appen har ansvaret for hva som logges.
 ## Retry
 
 Klienten prøver på nytt ved midlertidige feil. Retry er på som standard og gjelder alle tre klientvariantene.
-Bruk klienten bare til GraphQL-queries som leser data, ikke mutations. Mekanismen er `KlientRetry` fra
+Bruk klienten bare til GraphQL-queries som leser data, ikke mutations. Mekanismen er `RetryKlient` fra
 `klient-felles`, som bygger på Spring `RetryTemplate` og `RetryPolicy`. Den krever ingen Spring-proxy og virker
 også når klienten opprettes med en konstruktør.
 
