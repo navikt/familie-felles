@@ -1,7 +1,7 @@
 package no.nav.familie.pdl
 
 import com.sun.net.httpserver.HttpServer
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.felles.tokenklient.entraid.EntraIDClient
 import no.nav.familie.felles.tokenklient.entraid.MaskinTilMaskinTokenInterceptor
 import org.assertj.core.api.Assertions.assertThat
@@ -45,7 +45,7 @@ class PdlRetryIntegrasjonTest {
             URI.create(BASE_URL),
             builder.build(),
             "B123",
-            KlientRetryProperties(true, 1, ofMillis(1)),
+            RetryKlientProperties(true, 1, ofMillis(1)),
         )
 
     @AfterEach
@@ -142,7 +142,7 @@ class PdlRetryIntegrasjonTest {
                         execution.execute(request, body)
                     }.build(),
                 "B123",
-                KlientRetryProperties(true, 1, ofMillis(1)),
+                RetryKlientProperties(true, 1, ofMillis(1)),
             )
 
         server
@@ -171,7 +171,7 @@ class PdlRetryIntegrasjonTest {
                         throw opprinneligFeil
                     }.build(),
                 "B123",
-                KlientRetryProperties(true, 1, ofMillis(1)),
+                RetryKlientProperties(true, 1, ofMillis(1)),
             )
 
         // Act
@@ -214,7 +214,7 @@ class PdlRetryIntegrasjonTest {
                     url = URI.create(BASE_URL),
                     restClient = tokenBuilder.build(),
                     behandlingsnummer = "B123",
-                    retry = KlientRetryProperties(maxRetries = maxRetries, delay = ofMillis(1)),
+                    retry = RetryKlientProperties(maxRetries = maxRetries, delay = ofMillis(1)),
                 )
 
             // Act
@@ -239,7 +239,7 @@ class PdlRetryIntegrasjonTest {
                 URI.create(BASE_URL),
                 builder.build(),
                 "B123",
-                KlientRetryProperties(enabled = false, maxRetries = 1, delay = ofMillis(1)),
+                RetryKlientProperties(enabled = false, maxRetries = 1, delay = ofMillis(1)),
             )
         server
             .expect(requestTo(URL))

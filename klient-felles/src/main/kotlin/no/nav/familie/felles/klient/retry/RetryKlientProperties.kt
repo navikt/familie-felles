@@ -10,10 +10,10 @@ import java.time.Duration
  * Retry-innstillinger for en klient. Hver klient binder sin egen instans, for eksempel under
  * `familie.felles.klient.pdl.retry`. Merk feltet med `@field:Valid` i klientens properties for å validere ved oppstart.
  *
- * [maxRetries] teller nye forsøk etter det første kallet. Ventetiden mellom forsøkene er konstant [delay],
- * med jitter på inntil [delay] / 2.
+ * [maxRetries] teller nye forsøk etter det første kallet. [delay] er ventetiden før første nye forsøk, og den dobles
+ * for hvert forsøk etter det. Se [RetryKlient].
  */
-class KlientRetryProperties(
+class RetryKlientProperties(
     val enabled: Boolean = true,
     @field:Min(1)
     @field:Max(5)

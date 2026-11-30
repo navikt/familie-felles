@@ -1,7 +1,7 @@
 package no.nav.familie.pdl
 
-import no.nav.familie.felles.klient.retry.KlientRetry
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlient
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.http.converter.HttpMessageConversionException
@@ -16,10 +16,8 @@ sealed class PdlKlient(
     url: URI,
     internal val restClient: RestClient,
     internal val behandlingsnummer: String?,
-    retryKonfig: KlientRetryProperties,
-) {
-    private val retry = KlientRetry(retryKonfig)
-
+    retryProperties: RetryKlientProperties,
+) : RetryKlient(retryProperties) {
     /** Adressen klienten sender GraphQL-spørringene til. */
     val graphqlUrl: URI = URI.create(url.toString().trimEnd('/') + "/graphql")
 
@@ -58,7 +56,7 @@ sealed class PdlKlient(
         behandlingsnummer: String,
         responstype: ParameterizedTypeReference<PdlRespons<T>>,
     ): PdlRespons<T>? =
-        retry.utfør {
+        kallMedRetry {
             restClient
                 .post()
                 .uri(graphqlUrl)
@@ -131,19 +129,19 @@ class PdlOboKlient(
     url: URI,
     restClient: RestClient,
     behandlingsnummer: String? = null,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : PdlKlient(url, restClient, behandlingsnummer, retry)
 
 class PdlHybridKlient(
     url: URI,
     restClient: RestClient,
     behandlingsnummer: String? = null,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : PdlKlient(url, restClient, behandlingsnummer, retry)
 
 class PdlMaskinKlient(
     url: URI,
     restClient: RestClient,
     behandlingsnummer: String? = null,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : PdlKlient(url, restClient, behandlingsnummer, retry)
