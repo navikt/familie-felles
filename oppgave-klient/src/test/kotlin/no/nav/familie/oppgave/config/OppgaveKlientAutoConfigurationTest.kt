@@ -1,5 +1,6 @@
 package no.nav.familie.oppgave.config
 
+import com.sun.net.httpserver.HttpServer
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -8,14 +9,17 @@ import no.nav.familie.felles.klient.KlientMiljø.PREPROD
 import no.nav.familie.felles.klient.KlientProperties
 import no.nav.familie.felles.klient.KlientTokenProvider
 import no.nav.familie.felles.tokenklient.entraid.EntraIDRestClientFactory
+import no.nav.familie.oppgave.OppgaveException
 import no.nav.familie.oppgave.OppgaveHybridKlient
 import no.nav.familie.oppgave.OppgaveKlient
 import no.nav.familie.oppgave.OppgaveMaskinKlient
 import no.nav.familie.oppgave.OppgaveOboKlient
+import no.nav.familie.oppgave.modell.FinnOppgaverRequest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.NullAndEmptySource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.getBean
@@ -24,7 +28,10 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.web.client.RestClient
+import java.net.InetSocketAddress
 import java.net.URI
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 class OppgaveKlientAutoConfigurationTest {
     private val factory = mockFactory()
@@ -112,6 +119,92 @@ class OppgaveKlientAutoConfigurationTest {
             assertThat(context.getBeansOfType(OppgaveHybridKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(OppgaveMaskinKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(OppgaveKlientProperties::class.java)).isEmpty()
+        }
+    }
+
+    @Test
+    fun `retry properties bindes med retry-prefix`() {
+        // Arrange
+        val runner =
+            applicationContextRunner().withPropertyValues(
+                "familie.felles.klient.oppgave.retry.enabled=false",
+                "familie.felles.klient.oppgave.retry.max-retries=3",
+                "familie.felles.klient.oppgave.retry.delay=250ms",
+            )
+
+        // Act
+        runner.run { context ->
+            // Assert
+            assertThat(context.startupFailure).isNull()
+            val retry = context.getBean(OppgaveKlientProperties::class.java).retry
+            assertThat(retry.enabled).isFalse()
+            assertThat(retry.maxRetries).isEqualTo(3)
+            assertThat(retry.delay).isEqualTo(Duration.ofMillis(250))
+        }
+    }
+
+    @Test
+    fun `retry-konfigurasjon med enabled false gir ett kall ved HTTP 503`() {
+        // Arrange
+        val antallKall = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            antallKall.incrementAndGet()
+            exchange.sendResponseHeaders(503, -1)
+            exchange.close()
+        }
+        server.start()
+
+        try {
+            val runner =
+                applicationContextRunner().withPropertyValues(
+                    "familie.felles.klient.oppgave.url=http://127.0.0.1:${server.address.port}",
+                    "familie.felles.klient.oppgave.retry.enabled=false",
+                    "familie.felles.klient.oppgave.retry.max-retries=3",
+                    "familie.felles.klient.oppgave.retry.delay=250ms",
+                )
+
+            // Act
+            runner.run { context ->
+                assertThat(context.startupFailure).isNull()
+                assertThrows<OppgaveException> {
+                    context.getBean<OppgaveMaskinKlient>().finnOppgaver(FinnOppgaverRequest())
+                }
+
+                // Assert
+                assertThat(antallKall.get()).isEqualTo(1)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "max-retries, 0, maxRetries",
+        "max-retries, 6, maxRetries",
+        "delay, 0ms, delay",
+        "delay, 1001ms, delay",
+    )
+    fun `ugyldige retry properties gir valideringsfeil ved oppstart`(
+        property: String,
+        value: String,
+        validationPath: String,
+    ) {
+        // Arrange
+        val runner =
+            applicationContextRunner().withPropertyValues(
+                "familie.felles.klient.oppgave.retry.$property=$value",
+            )
+
+        // Act
+        runner.run { context ->
+            // Assert
+            val startupFailure = context.startupFailure ?: throw AssertionError("Expected startup failure")
+            val causes = generateSequence(startupFailure) { it.cause }.toList()
+            assertThat(causes.map { it::class.simpleName }).contains("BindValidationException")
+            assertThat(causes.joinToString(" ") { it.message.orEmpty() })
+                .contains("retry.$validationPath")
         }
     }
 

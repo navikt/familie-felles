@@ -16,6 +16,7 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.client.ExpectedCount.once
+import org.springframework.test.web.client.ExpectedCount.times
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.header
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
@@ -189,7 +190,7 @@ class OppgaveFeilhåndteringTest {
     }
 
     @Test
-    fun `POST HTTP 503 med oppgaveId i body gir HTTP-feil uten gjenfinning`() {
+    fun `POST HTTP 503 med oppgaveId i body retries tre ganger og gir HTTP-feil uten gjenfinning`() {
         // Arrange
         val body = """{"feilmelding":"syntetisk utilgjengelig","oppgaveId":321}"""
         val request =
@@ -202,7 +203,7 @@ class OppgaveFeilhåndteringTest {
                 tildeltEnhetsnr = "0000",
             )
         server
-            .expect(once(), requestTo("$BASE_URL/api/v1/oppgaver"))
+            .expect(times(3), requestTo("$BASE_URL/api/v1/oppgaver"))
             .andExpect(method(HttpMethod.POST))
             .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON).body(body))
 

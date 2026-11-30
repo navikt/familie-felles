@@ -45,6 +45,7 @@ class OppgaveKlientAutoConfiguration(
                             ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot Oppgave")
                     },
                 ),
+            retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
     @Bean
@@ -57,6 +58,7 @@ class OppgaveKlientAutoConfiguration(
                 konfigurerRestClient(
                     entraIDRestClientFactory.lagHybridRestKlient(scope()) { klientTokenProvider.hentToken() },
                 ),
+            retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
     @Bean
@@ -65,6 +67,7 @@ class OppgaveKlientAutoConfiguration(
         OppgaveMaskinKlient(
             url = url(),
             restClient = konfigurerRestClient(entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(scope())),
+            retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
     private fun url(): URI = URI.create(oppgaveKlientProperties.hentUrl(fellesKlientProperties.miljo))
