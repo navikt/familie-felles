@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient.internal
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.oppdragklient.OppdragException
 import no.nav.familie.oppdragklient.OppdragKlientFeiltype
@@ -37,7 +37,7 @@ class OppdragBackendKallTest {
     fun setUp() {
         val builder = RestClient.builder()
         server = MockRestServiceServer.bindTo(builder).build()
-        kall = OppdragBackendKall(URI.create(BASE_URL), builder.build(), KlientRetryProperties(delay = Duration.ofMillis(1)))
+        kall = OppdragBackendKall(URI.create(BASE_URL), builder.build(), RetryKlientProperties(delay = Duration.ofMillis(1)))
     }
 
     @AfterEach

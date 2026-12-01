@@ -105,7 +105,7 @@ Properties under `familie.felles.klient.oppdrag`:
 | `avstemming-read-timeout` | `150s` | Lesetimeout for avstemming. |
 | `retry.enabled` | `true` | Slår retry av eller på for kallene som støtter det. |
 | `retry.max-retries` | `2` | Antall nye forsøk etter første kall. |
-| `retry.delay` | `100ms` | Ventetid mellom forsøk. |
+| `retry.delay` | `100ms` | Ventetid før første nye forsøk. Dobles for hvert forsøk etter det, med jitter. |
 
 Uten miljø må `scope` settes. Klientene følger ikke redirects.
 

@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsoppdrag
 import no.nav.familie.kontrakter.felles.simulering.DetaljertSimuleringResultat
@@ -18,7 +18,7 @@ sealed class SimuleringKlient(
     restClient: RestClient,
     private val fagsystem: String,
 ) {
-    private val kall = OppdragBackendKall(url, restClient, KlientRetryProperties(enabled = false))
+    private val kall = OppdragBackendKall(url, restClient, RetryKlientProperties(enabled = false))
 
     fun simuler(utbetalingsoppdrag: Utbetalingsoppdrag): DetaljertSimuleringResultat {
         validerFagsystem(utbetalingsoppdrag.fagSystem, fagsystem)

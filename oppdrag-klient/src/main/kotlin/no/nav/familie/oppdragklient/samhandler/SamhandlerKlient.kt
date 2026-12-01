@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient.samhandler
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.kontrakter.felles.tss.SamhandlerInfo
 import no.nav.familie.kontrakter.felles.tss.SøkSamhandlerInfo
@@ -19,7 +19,7 @@ import java.net.URI
 sealed class SamhandlerKlient(
     url: URI,
     restClient: RestClient,
-    retry: KlientRetryProperties,
+    retry: RetryKlientProperties,
 ) {
     private val kall = OppdragBackendKall(url, restClient, retry)
 
@@ -66,17 +66,17 @@ sealed class SamhandlerKlient(
 class SamhandlerOboKlient(
     url: URI,
     restClient: RestClient,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : SamhandlerKlient(url, restClient, retry)
 
 class SamhandlerHybridKlient(
     url: URI,
     restClient: RestClient,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : SamhandlerKlient(url, restClient, retry)
 
 class SamhandlerMaskinKlient(
     url: URI,
     restClient: RestClient,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : SamhandlerKlient(url, restClient, retry)

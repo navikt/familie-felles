@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.kontrakter.felles.oppdrag.GrensesnittavstemmingRequest
 import no.nav.familie.kontrakter.felles.oppdrag.KonsistensavstemmingRequestV2
@@ -22,7 +22,7 @@ sealed class AvstemmingKlient(
     restClient: RestClient,
     private val fagsystem: String,
 ) {
-    private val kall = OppdragBackendKall(url, restClient, KlientRetryProperties(enabled = false))
+    private val kall = OppdragBackendKall(url, restClient, RetryKlientProperties(enabled = false))
 
     /** Samme [avstemmingId] for en allerede fullført avstemming ignoreres av familie-oppdrag-backend. */
     fun grensesnittavstem(

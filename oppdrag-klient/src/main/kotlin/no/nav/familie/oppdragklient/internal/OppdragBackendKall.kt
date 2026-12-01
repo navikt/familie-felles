@@ -1,7 +1,7 @@
 package no.nav.familie.oppdragklient.internal
 
-import no.nav.familie.felles.klient.retry.KlientRetry
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlient
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppdragklient.OppdragException
@@ -26,9 +26,8 @@ import java.net.URI
 internal class OppdragBackendKall(
     private val url: URI,
     private val restClient: RestClient,
-    retryKonfig: KlientRetryProperties,
-) {
-    private val retry = KlientRetry(retryKonfig)
+    retryKonfig: RetryKlientProperties,
+) : RetryKlient(retryKonfig) {
     private val feilMapper = jacksonObjectMapper()
 
     fun uri(
@@ -85,7 +84,7 @@ internal class OppdragBackendKall(
     ): T {
         val korrelasjonsId = MDC.get(MDCConstants.MDC_CALL_ID)
         val ressurs =
-            runCatching { if (medRetry) retry.utfør(kall) else kall() }
+            runCatching { if (medRetry) kallMedRetry(kall) else kall() }
                 .getOrElse { feil -> håndterThrowable(feil, operasjon, korrelasjonsId) }
         return pakkUt(ressurs, operasjon, korrelasjonsId)
     }

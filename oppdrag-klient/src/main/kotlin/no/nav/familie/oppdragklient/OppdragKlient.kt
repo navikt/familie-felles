@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.kontrakter.felles.oppdrag.OppdragId
 import no.nav.familie.kontrakter.felles.oppdrag.OppdragStatus
@@ -18,7 +18,7 @@ sealed class OppdragKlient(
     url: URI,
     restClient: RestClient,
     private val fagsystem: String,
-    retry: KlientRetryProperties,
+    retry: RetryKlientProperties,
 ) {
     private val kall = OppdragBackendKall(url, restClient, retry)
 
@@ -64,21 +64,21 @@ class OppdragOboKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : OppdragKlient(url, restClient, fagsystem, retry)
 
 class OppdragHybridKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : OppdragKlient(url, restClient, fagsystem, retry)
 
 class OppdragMaskinKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-    retry: KlientRetryProperties = KlientRetryProperties(),
+    retry: RetryKlientProperties = RetryKlientProperties(),
 ) : OppdragKlient(url, restClient, fagsystem, retry)
 
 internal fun validerFagsystem(

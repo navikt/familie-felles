@@ -1,6 +1,6 @@
 package no.nav.familie.oppdragklient
 
-import no.nav.familie.felles.klient.retry.KlientRetryProperties
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.oppdrag.OppdragId
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsoppdrag
 import no.nav.familie.log.interceptor.MdcValuesPropagatingClientInterceptor
@@ -44,7 +44,7 @@ class OppdragFeilhåndteringTest {
                 URI.create(BASE_URL),
                 builder.build(),
                 FAGSYSTEM,
-                KlientRetryProperties(delay = Duration.ofMillis(1)),
+                RetryKlientProperties(delay = Duration.ofMillis(1)),
             )
     }
 
