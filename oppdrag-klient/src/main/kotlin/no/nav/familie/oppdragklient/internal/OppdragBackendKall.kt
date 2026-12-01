@@ -4,7 +4,7 @@ import no.nav.familie.felles.klient.retry.KlientRetry
 import no.nav.familie.felles.klient.retry.KlientRetryProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.log.mdc.MDCConstants
-import no.nav.familie.oppdragklient.OppdragKlientException
+import no.nav.familie.oppdragklient.OppdragException
 import no.nav.familie.oppdragklient.OppdragKlientFeiltype
 import no.nav.familie.oppdragklient.OppdragKlientOperasjon
 import org.slf4j.MDC
@@ -77,7 +77,7 @@ internal class OppdragBackendKall(
                 .body(responstype)
         }
 
-    /** [OppdragKlientException.korrelasjonsId] er `callId` fra MDC, som klientfabrikken sender som `Nav-Call-Id`. */
+    /** [OppdragException.korrelasjonsId] er `callId` fra MDC, som klientfabrikken sender som `Nav-Call-Id`. */
     private fun <T : Any> utfør(
         operasjon: OppdragKlientOperasjon,
         medRetry: Boolean,
@@ -96,10 +96,10 @@ internal class OppdragBackendKall(
         korrelasjonsId: String?,
     ): T {
         if (ressurs == null) {
-            throw OppdragKlientException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
+            throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
         }
         if (ressurs.status != Ressurs.Status.SUKSESS) {
-            throw OppdragKlientException(
+            throw OppdragException(
                 operasjon,
                 OppdragKlientFeiltype.RESSURS_FEIL,
                 null,
@@ -108,7 +108,7 @@ internal class OppdragBackendKall(
             )
         }
         return ressurs.data
-            ?: throw OppdragKlientException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
+            ?: throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
     }
 
     private fun håndterThrowable(
@@ -118,7 +118,7 @@ internal class OppdragBackendKall(
     ): Nothing =
         throw when (feil) {
             is RestClientResponseException -> {
-                OppdragKlientException(
+                OppdragException(
                     operasjon,
                     OppdragKlientFeiltype.HTTP,
                     feil.statusCode.value(),
@@ -129,16 +129,16 @@ internal class OppdragBackendKall(
             }
 
             is UnknownContentTypeException -> {
-                OppdragKlientException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
             }
 
             is RestClientException if feil.cause is HttpMessageConversionException -> {
-                OppdragKlientException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
             }
 
             is Exception -> {
                 if (feil is InterruptedException) Thread.currentThread().interrupt()
-                OppdragKlientException(operasjon, OppdragKlientFeiltype.TRANSPORT, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.TRANSPORT, null, korrelasjonsId, cause = feil)
             }
 
             else -> {

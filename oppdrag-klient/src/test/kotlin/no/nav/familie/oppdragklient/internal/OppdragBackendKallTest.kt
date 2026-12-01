@@ -2,7 +2,7 @@ package no.nav.familie.oppdragklient.internal
 
 import no.nav.familie.felles.klient.retry.KlientRetryProperties
 import no.nav.familie.kontrakter.felles.Ressurs
-import no.nav.familie.oppdragklient.OppdragKlientException
+import no.nav.familie.oppdragklient.OppdragException
 import no.nav.familie.oppdragklient.OppdragKlientFeiltype
 import no.nav.familie.oppdragklient.OppdragKlientOperasjon
 import org.assertj.core.api.Assertions.assertThat
@@ -111,7 +111,7 @@ class OppdragBackendKallTest {
         server.expect(requestTo(TEST_URL)).andRespond(withSuccess("<html/>", MediaType.TEXT_HTML))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
+        val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
@@ -124,7 +124,7 @@ class OppdragBackendKallTest {
         server.expect(requestTo(TEST_URL)).andRespond(withSuccess("{ikke json", MediaType.APPLICATION_JSON))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
+        val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
@@ -139,7 +139,7 @@ class OppdragBackendKallTest {
             .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON).body(body))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
+        val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
@@ -153,7 +153,7 @@ class OppdragBackendKallTest {
         server.expect(requestTo(TEST_URL)).andRespond { throw InterruptedException() }
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
+        val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
@@ -161,7 +161,7 @@ class OppdragBackendKallTest {
     }
 
     @Test
-    fun `Error pakkes ikke inn i OppdragKlientException`() {
+    fun `Error pakkes ikke inn i OppdragException`() {
         // Arrange
         server.expect(requestTo(TEST_URL)).andRespond { throw StackOverflowError("test") }
 

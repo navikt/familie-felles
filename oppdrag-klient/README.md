@@ -113,7 +113,7 @@ Konsumentappen må ha outbound-regel til `familie-oppdrag-backend` i namespace `
 
 ## Feil og personopplysninger
 
-Alle feil fra HTTP-kallet gir `OppdragKlientException` med operasjon, feiltype, eventuell HTTP-status og korrelasjons-ID. Original exception bevares som `cause`.
+Alle feil fra HTTP-kallet gir `OppdragException` med operasjon, feiltype, eventuell HTTP-status og korrelasjons-ID. Original exception bevares som `cause`.
 
 | Feiltype | Betydning |
 |---|---|
@@ -124,7 +124,9 @@ Alle feil fra HTTP-kallet gir `OppdragKlientException` med operasjon, feiltype, 
 
 Ved `HTTP` og `RESSURS_FEIL` brukes `melding` fra backendens `Ressurs` som `message` når feltet finnes. Ellers brukes en generell melding med metadata. Backendens `stacktrace` brukes ikke.
 
-**Hele exceptionen er potensielt sensitiv**, inkludert `message`, `cause` og response body. Backendmeldinger kan inneholde saksnummer, organisasjonsnummer eller andre opplysninger. Biblioteket logger ikke exceptionen. Konsumenten må vurdere hva som logges, og aldri logge tokens.
+**`message` og stacktrace i `OppdragException` kan inneholde personopplysninger.** Det gjelder også `cause` og response body. `message` er ofte meldingen fra backend, og den kan inneholde personidenter, saksnummer, organisasjonsnummer eller navn på samhandlere. Cause-kjeden kan inneholde request- og responsdata, også fra tokenhentingen.
+
+Biblioteket logger ikke exceptionen, og serialiserer den ikke som et API-svar. **Konsumenten har ansvaret for at personopplysninger ikke lekker ved logging.** Det gjelder applikasjonslogger, feilmiddleware, Sentry/APM og feilsvar til sluttbrukere. Logg for eksempel `operasjon`, `feiltype`, `httpStatus` og `korrelasjonsId` i standardloggen, og send `message` og stacktrace bare til `secureLogger`. Tokens, passord og nøkler skal aldri logges, heller ikke med `secureLogger`.
 
 ### Korrelasjons-ID
 

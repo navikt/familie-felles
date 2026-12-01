@@ -16,7 +16,7 @@ enum class OppdragKlientOperasjon {
 }
 
 enum class OppdragKlientFeiltype {
-    /** HTTP-feil fra familie-oppdrag-backend eller tokenendepunktet. Se [OppdragKlientException.httpStatus]. */
+    /** HTTP-feil fra familie-oppdrag-backend eller tokenendepunktet. Se [OppdragException.httpStatus]. */
     HTTP,
 
     /** Kallet kunne ikke gjennomføres, for eksempel ved timeout. */
@@ -30,10 +30,10 @@ enum class OppdragKlientFeiltype {
 }
 
 /**
- * Kan inneholde sensitive opplysninger i message, cause og stacktrace.
- * Klienten logger ikke exceptionen automatisk. Ikke serialiser den som et svar til sluttbrukeren.
+ * Kan inneholde personopplysninger i message, cause og stacktrace. Klienten logger ikke exceptionen. Konsumenten har
+ * ansvaret for at personopplysninger ikke lekker ved logging. Ikke serialiser den som et svar til sluttbrukeren.
  */
-class OppdragKlientException(
+class OppdragException(
     val operasjon: OppdragKlientOperasjon,
     val feiltype: OppdragKlientFeiltype,
     val httpStatus: Int?,

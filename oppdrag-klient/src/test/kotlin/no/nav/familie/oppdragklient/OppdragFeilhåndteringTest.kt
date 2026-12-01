@@ -69,7 +69,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withSuccess(ressurs(status = "FEILET", melding = "Fant ikke oppdrag"), MediaType.APPLICATION_JSON))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.hentStatus(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.RESSURS_FEIL)
@@ -91,7 +91,7 @@ class OppdragFeilhåndteringTest {
             )
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.opprettManuellKvittering(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.opprettManuellKvittering(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
@@ -108,7 +108,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withStatus(HttpStatus.NOT_FOUND).body("ikke json"))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.hentStatus(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.message).startsWith("Kall mot familie-oppdrag-backend feilet").doesNotContain(IDENT)
@@ -122,7 +122,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withException(SocketTimeoutException("timeout")))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
+        val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
@@ -138,7 +138,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withSuccess(body, MediaType.APPLICATION_JSON))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.hentStatus(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
@@ -154,7 +154,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.hentStatus(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.korrelasjonsId).isEqualTo("call-id-fra-mdc")
@@ -169,7 +169,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.hentStatus(OPPDRAG_ID) }
+        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
         // Assert
         assertThat(feil.korrelasjonsId).isNull()
@@ -198,7 +198,7 @@ class OppdragFeilhåndteringTest {
             .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
 
         // Act
-        val feil = assertThrows<OppdragKlientException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
+        val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
 
         // Assert
         assertThat(feil.httpStatus).isEqualTo(503)
