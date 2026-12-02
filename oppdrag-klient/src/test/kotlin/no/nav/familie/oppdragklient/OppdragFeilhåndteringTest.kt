@@ -3,8 +3,6 @@ package no.nav.familie.oppdragklient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.oppdrag.OppdragId
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsoppdrag
-import no.nav.familie.log.interceptor.MdcValuesPropagatingClientInterceptor
-import no.nav.familie.log.mdc.MDCConstants
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -13,7 +11,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import org.slf4j.MDC
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.client.ExpectedCount.once
@@ -32,13 +29,10 @@ import java.time.LocalDateTime
 class OppdragFeilhåndteringTest {
     private lateinit var server: MockRestServiceServer
     private lateinit var klient: OppdragMaskinKlient
-    private var originalCallId: String? = null
 
     @BeforeEach
     fun setUp() {
-        originalCallId = MDC.get(MDCConstants.MDC_CALL_ID)
-        MDC.remove(MDCConstants.MDC_CALL_ID)
-        val builder = RestClient.builder().requestInterceptor(MdcValuesPropagatingClientInterceptor())
+        val builder = RestClient.builder()
         server = MockRestServiceServer.bindTo(builder).build()
         klient =
             OppdragMaskinKlient(
@@ -50,17 +44,7 @@ class OppdragFeilhåndteringTest {
     }
 
     @AfterEach
-    fun verifyServer() {
-        try {
-            server.verify()
-        } finally {
-            if (originalCallId == null) {
-                MDC.remove(MDCConstants.MDC_CALL_ID)
-            } else {
-                MDC.put(MDCConstants.MDC_CALL_ID, originalCallId)
-            }
-        }
-    }
+    fun verifyServer() = server.verify()
 
     @Nested
     inner class Feilklassifisering {
@@ -145,41 +129,6 @@ class OppdragFeilhåndteringTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
-        }
-    }
-
-    @Nested
-    inner class KorrelasjonsId {
-        @Test
-        fun `korrelasjonsId hentes fra eksisterende callId i MDC, som beholdes`() {
-            // Arrange
-            MDC.put(MDCConstants.MDC_CALL_ID, "call-id-fra-mdc")
-            server
-                .expect(requestTo("$BASE_URL/api/status"))
-                .andExpect { assertThat(it.headers["Nav-Call-Id"]).containsExactly("call-id-fra-mdc") }
-                .andRespond(withStatus(HttpStatus.NOT_FOUND))
-
-            // Act
-            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
-
-            // Assert
-            assertThat(feil.korrelasjonsId).isEqualTo("call-id-fra-mdc")
-            assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isEqualTo("call-id-fra-mdc")
-        }
-
-        @Test
-        fun `uten callId i MDC er korrelasjonsId null og klienten skriver ikke til MDC`() {
-            // Arrange
-            server
-                .expect(requestTo("$BASE_URL/api/status"))
-                .andRespond(withStatus(HttpStatus.NOT_FOUND))
-
-            // Act
-            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
-
-            // Assert
-            assertThat(feil.korrelasjonsId).isNull()
-            assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isNull()
         }
     }
 

@@ -37,13 +37,12 @@ class OppdragException(
     val operasjon: OppdragKlientOperasjon,
     val feiltype: OppdragKlientFeiltype,
     val httpStatus: Int?,
-    val korrelasjonsId: String?,
     message: String? = null,
     cause: Throwable? = null,
 ) : RuntimeException(
         message ?: (
             "Kall mot familie-oppdrag-backend feilet: operasjon=$operasjon, feiltype=$feiltype, " +
-                "httpStatus=$httpStatus, korrelasjonsId=$korrelasjonsId"
+                "httpStatus=$httpStatus"
         ),
         cause,
     )

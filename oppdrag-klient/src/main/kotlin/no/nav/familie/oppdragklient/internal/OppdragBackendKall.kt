@@ -3,11 +3,9 @@ package no.nav.familie.oppdragklient.internal
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
-import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppdragklient.OppdragException
 import no.nav.familie.oppdragklient.OppdragKlientFeiltype
 import no.nav.familie.oppdragklient.OppdragKlientOperasjon
-import org.slf4j.MDC
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.http.converter.HttpMessageConversionException
@@ -21,7 +19,7 @@ import java.net.URI
 
 /**
  * Felles HTTP-logikk for klientene mot familie-oppdrag-backend: URI-bygging, utpakking av [Ressurs],
- * korrelasjons-ID, retry og feilmapping.
+ * retry og feilmapping.
  */
 internal class OppdragBackendKall(
     private val url: URI,
@@ -76,44 +74,39 @@ internal class OppdragBackendKall(
                 .body(responstype)
         }
 
-    /** [OppdragException.korrelasjonsId] er `callId` fra MDC, som klientfabrikken sender som `Nav-Call-Id`. */
     private fun <T : Any> utfør(
         operasjon: OppdragKlientOperasjon,
         medRetry: Boolean,
         kall: () -> Ressurs<T>?,
     ): T {
-        val korrelasjonsId = MDC.get(MDCConstants.MDC_CALL_ID)
         val ressurs =
             runCatching { if (medRetry) kallMedRetry(kall) else kall() }
-                .getOrElse { feil -> håndterThrowable(feil, operasjon, korrelasjonsId) }
-        return pakkUt(ressurs, operasjon, korrelasjonsId)
+                .getOrElse { feil -> håndterThrowable(feil, operasjon) }
+        return pakkUt(ressurs, operasjon)
     }
 
     private fun <T : Any> pakkUt(
         ressurs: Ressurs<T>?,
         operasjon: OppdragKlientOperasjon,
-        korrelasjonsId: String?,
     ): T {
         if (ressurs == null) {
-            throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
+            throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null)
         }
         if (ressurs.status != Ressurs.Status.SUKSESS) {
             throw OppdragException(
                 operasjon,
                 OppdragKlientFeiltype.RESSURS_FEIL,
                 null,
-                korrelasjonsId,
                 message = ressurs.melding.takeIf(String::isNotBlank),
             )
         }
         return ressurs.data
-            ?: throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId)
+            ?: throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null)
     }
 
     private fun håndterThrowable(
         feil: Throwable,
         operasjon: OppdragKlientOperasjon,
-        korrelasjonsId: String?,
     ): Nothing =
         throw when (feil) {
             is RestClientResponseException -> {
@@ -121,23 +114,22 @@ internal class OppdragBackendKall(
                     operasjon,
                     OppdragKlientFeiltype.HTTP,
                     feil.statusCode.value(),
-                    korrelasjonsId,
                     message = lesFeilmelding(feil),
                     cause = feil,
                 )
             }
 
             is UnknownContentTypeException -> {
-                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, cause = feil)
             }
 
             is RestClientException if feil.cause is HttpMessageConversionException -> {
-                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, cause = feil)
             }
 
             is Exception -> {
                 if (feil is InterruptedException) Thread.currentThread().interrupt()
-                OppdragException(operasjon, OppdragKlientFeiltype.TRANSPORT, null, korrelasjonsId, cause = feil)
+                OppdragException(operasjon, OppdragKlientFeiltype.TRANSPORT, null, cause = feil)
             }
 
             else -> {
