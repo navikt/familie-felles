@@ -10,6 +10,7 @@ import no.nav.familie.oppdragklient.samhandler.SamhandlerMaskinKlient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -51,184 +52,199 @@ class OppdragKontraktTest {
     @AfterEach
     fun verifyServer() = server.verify()
 
-    @Test
-    fun `iverksettOppdrag poster utbetalingsoppdraget`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/oppdrag"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.fagSystem").value(FAGSYSTEM))
-            .andExpect(jsonPath("$.saksnummer").value("sak-1"))
-            .andExpect(jsonPath("$.utbetalingsperiode[0].periodeId").value(1))
-            .andRespond(suksess("\"Oppdrag sendt OK\""))
+    @Nested
+    inner class Oppdrag {
+        @Test
+        fun `iverksettOppdrag poster utbetalingsoppdraget`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/oppdrag"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.fagSystem").value(FAGSYSTEM))
+                .andExpect(jsonPath("$.saksnummer").value("sak-1"))
+                .andExpect(jsonPath("$.utbetalingsperiode[0].periodeId").value(1))
+                .andRespond(suksess("\"Oppdrag sendt OK\""))
 
-        // Act & Assert
-        oppdragKlient.iverksettOppdrag(utbetalingsoppdrag())
+            // Act & Assert
+            oppdragKlient.iverksettOppdrag(utbetalingsoppdrag())
+        }
+
+        @Test
+        fun `hentStatus og opprettManuellKvittering poster OppdragId og returnerer status`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
+                .andExpect(jsonPath("$.personIdent").value(IDENT))
+                .andExpect(jsonPath("$.behandlingsId").value("1"))
+                .andRespond(suksess("\"KVITTERT_OK\""))
+            server
+                .expect(requestTo("$BASE_URL/api/oppdrag/manuell-kvittering"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.behandlingsId").value("1"))
+                .andRespond(suksess("\"KVITTERT_OK\""))
+
+            // Act
+            val status = oppdragKlient.hentStatus(oppdragId())
+            val manuellStatus = oppdragKlient.opprettManuellKvittering(oppdragId())
+
+            // Assert
+            assertThat(status).isEqualTo(OppdragStatus.KVITTERT_OK)
+            assertThat(manuellStatus).isEqualTo(OppdragStatus.KVITTERT_OK)
+        }
     }
 
-    @Test
-    fun `hentStatus og opprettManuellKvittering poster OppdragId og returnerer status`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
-            .andExpect(jsonPath("$.personIdent").value(IDENT))
-            .andExpect(jsonPath("$.behandlingsId").value("1"))
-            .andRespond(suksess("\"KVITTERT_OK\""))
-        server
-            .expect(requestTo("$BASE_URL/api/oppdrag/manuell-kvittering"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.behandlingsId").value("1"))
-            .andRespond(suksess("\"KVITTERT_OK\""))
+    @Nested
+    inner class Simulering {
+        @Test
+        fun `simuler poster utbetalingsoppdraget til v1 og pakker ut resultatet`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/simulering/v1"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.fagSystem").value(FAGSYSTEM))
+                .andRespond(suksess("""{"simuleringMottaker":[]}"""))
 
-        // Act
-        val status = oppdragKlient.hentStatus(oppdragId())
-        val manuellStatus = oppdragKlient.opprettManuellKvittering(oppdragId())
+            // Act
+            val resultat = simuleringKlient.simuler(utbetalingsoppdrag())
 
-        // Assert
-        assertThat(status).isEqualTo(OppdragStatus.KVITTERT_OK)
-        assertThat(manuellStatus).isEqualTo(OppdragStatus.KVITTERT_OK)
+            // Assert
+            assertThat(resultat.simuleringMottaker).isEmpty()
+        }
     }
 
-    @Test
-    fun `simuler poster utbetalingsoppdraget til v1 og pakker ut resultatet`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/simulering/v1"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.fagSystem").value(FAGSYSTEM))
-            .andRespond(suksess("""{"simuleringMottaker":[]}"""))
+    @Nested
+    inner class Fagsystemvalidering {
+        @Test
+        fun `fagsystem som ikke matcher konfigurasjonen avvises før HTTP-kall`() {
+            // Arrange
+            // Lager oppdrag med annet fagSystem enn hva klient er konfigurert med.
+            val utbetalingsoppdragMedAnnetFagsystem = utbetalingsoppdrag().copy(fagSystem = "BA")
+            val annenOppdragId = oppdragId().copy(fagsystem = "BA")
 
-        // Act
-        val resultat = simuleringKlient.simuler(utbetalingsoppdrag())
-
-        // Assert
-        assertThat(resultat.simuleringMottaker).isEmpty()
+            // Act & Assert
+            assertThrows<IllegalArgumentException> { oppdragKlient.iverksettOppdrag(utbetalingsoppdragMedAnnetFagsystem) }
+            assertThrows<IllegalArgumentException> { oppdragKlient.hentStatus(annenOppdragId) }
+            assertThrows<IllegalArgumentException> { oppdragKlient.opprettManuellKvittering(annenOppdragId) }
+            assertThrows<IllegalArgumentException> { simuleringKlient.simuler(utbetalingsoppdragMedAnnetFagsystem) }
+        }
     }
 
-    @Test
-    fun `fagsystem som ikke matcher konfigurasjonen avvises før HTTP-kall`() {
-        // Arrange
-        // Lager oppdrag med annet fagSystem enn hva klient er konfigurert med.
-        val utbetalingsoppdragMedAnnetFagsystem = utbetalingsoppdrag().copy(fagSystem = "BA")
-        val annenOppdragId = oppdragId().copy(fagsystem = "BA")
+    @Nested
+    inner class Avstemming {
+        @Test
+        fun `grensesnittavstem sender konfigurert fagsystem og periode`() {
+            // Arrange
+            val avstemmingId = UUID.randomUUID()
+            server
+                .expect(requestTo("$BASE_URL/api/grensesnittavstemming"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
+                .andExpect(jsonPath("$.fra").value("2026-01-01T00:00:00"))
+                .andExpect(jsonPath("$.til").value("2026-01-02T00:00:00"))
+                .andExpect(jsonPath("$.avstemmingId").value(avstemmingId.toString()))
+                .andRespond(suksess("\"Grensesnittavstemming sendt ok\""))
 
-        // Act & Assert
-        assertThrows<IllegalArgumentException> { oppdragKlient.iverksettOppdrag(utbetalingsoppdragMedAnnetFagsystem) }
-        assertThrows<IllegalArgumentException> { oppdragKlient.hentStatus(annenOppdragId) }
-        assertThrows<IllegalArgumentException> { oppdragKlient.opprettManuellKvittering(annenOppdragId) }
-        assertThrows<IllegalArgumentException> { simuleringKlient.simuler(utbetalingsoppdragMedAnnetFagsystem) }
-    }
+            // Act & Assert
+            avstemmingKlient.grensesnittavstem(FRA, FRA.plusDays(1), avstemmingId)
+        }
 
-    @Test
-    fun `grensesnittavstem sender konfigurert fagsystem og periode`() {
-        // Arrange
-        val avstemmingId = UUID.randomUUID()
-        server
-            .expect(requestTo("$BASE_URL/api/grensesnittavstemming"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
-            .andExpect(jsonPath("$.fra").value("2026-01-01T00:00:00"))
-            .andExpect(jsonPath("$.til").value("2026-01-02T00:00:00"))
-            .andExpect(jsonPath("$.avstemmingId").value(avstemmingId.toString()))
-            .andRespond(suksess("\"Grensesnittavstemming sendt ok\""))
+        @Test
+        fun `konsistensavstemming sender start, data og avslutt med samme transaksjonsId`() {
+            // Arrange
+            val transaksjonsId = UUID.randomUUID()
+            val v2 = "$BASE_URL/api/v2/konsistensavstemming"
+            server
+                .expect(requestTo("$v2?sendStartmelding=true&sendAvsluttmelding=false&transaksjonsId=$transaksjonsId"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
+                .andExpect(jsonPath("$.perioderForBehandlinger").isEmpty)
+                .andRespond(suksess("\"OK\""))
+            server
+                .expect(requestTo("$v2?sendStartmelding=false&sendAvsluttmelding=false&transaksjonsId=$transaksjonsId"))
+                .andExpect(jsonPath("$.perioderForBehandlinger[0].behandlingId").value("1"))
+                .andExpect(jsonPath("$.avstemmingstidspunkt").value("2026-01-01T00:00:00"))
+                .andRespond(suksess("\"OK\""))
+            server
+                .expect(requestTo("$v2?sendStartmelding=false&sendAvsluttmelding=true&transaksjonsId=$transaksjonsId"))
+                .andExpect(jsonPath("$.perioderForBehandlinger").isEmpty)
+                .andRespond(suksess("\"OK\""))
 
-        // Act & Assert
-        avstemmingKlient.grensesnittavstem(FRA, FRA.plusDays(1), avstemmingId)
-    }
-
-    @Test
-    fun `konsistensavstemming sender start, data og avslutt med samme transaksjonsId`() {
-        // Arrange
-        val transaksjonsId = UUID.randomUUID()
-        val v2 = "$BASE_URL/api/v2/konsistensavstemming"
-        server
-            .expect(requestTo("$v2?sendStartmelding=true&sendAvsluttmelding=false&transaksjonsId=$transaksjonsId"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.fagsystem").value(FAGSYSTEM))
-            .andExpect(jsonPath("$.perioderForBehandlinger").isEmpty)
-            .andRespond(suksess("\"OK\""))
-        server
-            .expect(requestTo("$v2?sendStartmelding=false&sendAvsluttmelding=false&transaksjonsId=$transaksjonsId"))
-            .andExpect(jsonPath("$.perioderForBehandlinger[0].behandlingId").value("1"))
-            .andExpect(jsonPath("$.avstemmingstidspunkt").value("2026-01-01T00:00:00"))
-            .andRespond(suksess("\"OK\""))
-        server
-            .expect(requestTo("$v2?sendStartmelding=false&sendAvsluttmelding=true&transaksjonsId=$transaksjonsId"))
-            .andExpect(jsonPath("$.perioderForBehandlinger").isEmpty)
-            .andRespond(suksess("\"OK\""))
-
-        // Act & Assert
-        avstemmingKlient.konsistensavstemStart(FRA, transaksjonsId)
-        avstemmingKlient.konsistensavstemData(
-            FRA,
-            listOf(PerioderForBehandling(behandlingId = "1", perioder = setOf(1L), aktivFødselsnummer = IDENT)),
-            transaksjonsId,
-        )
-        avstemmingKlient.konsistensavstemAvslutt(FRA, transaksjonsId)
-    }
-
-    @Test
-    fun `hentSisteUtbetalingsoppdragForFagsaker bruker fagsystem i stien`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/$FAGSYSTEM/fagsaker/siste-utbetalingsoppdrag"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(content().json("""["sak-1"]"""))
-            .andRespond(
-                suksess(
-                    """[{"fagsakId":"sak-1","behandlingId":"1","utbetalingsoppdrag":${UTBETALINGSOPPDRAG_JSON}}]""",
-                ),
+            // Act & Assert
+            avstemmingKlient.konsistensavstemStart(FRA, transaksjonsId)
+            avstemmingKlient.konsistensavstemData(
+                FRA,
+                listOf(PerioderForBehandling(behandlingId = "1", perioder = setOf(1L), aktivFødselsnummer = IDENT)),
+                transaksjonsId,
             )
+            avstemmingKlient.konsistensavstemAvslutt(FRA, transaksjonsId)
+        }
 
-        // Act
-        val resultat = avstemmingKlient.hentSisteUtbetalingsoppdragForFagsaker(setOf("sak-1"))
+        @Test
+        fun `hentSisteUtbetalingsoppdragForFagsaker bruker fagsystem i stien`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/$FAGSYSTEM/fagsaker/siste-utbetalingsoppdrag"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""["sak-1"]"""))
+                .andRespond(
+                    suksess(
+                        """[{"fagsakId":"sak-1","behandlingId":"1","utbetalingsoppdrag":${UTBETALINGSOPPDRAG_JSON}}]""",
+                    ),
+                )
 
-        // Assert
-        assertThat(resultat).singleElement().satisfies({
-            assertThat(it.fagsakId).isEqualTo("sak-1")
-            assertThat(it.utbetalingsoppdrag.fagSystem).isEqualTo(FAGSYSTEM)
-        })
+            // Act
+            val resultat = avstemmingKlient.hentSisteUtbetalingsoppdragForFagsaker(setOf("sak-1"))
+
+            // Assert
+            assertThat(resultat).singleElement().satisfies({
+                assertThat(it.fagsakId).isEqualTo("sak-1")
+                assertThat(it.utbetalingsoppdrag.fagSystem).isEqualTo(FAGSYSTEM)
+            })
+        }
     }
 
-    @Test
-    fun `samhandler hentes på orgnr og tssnr og søkes på navn`() {
-        // Arrange
-        val samhandler = """{"tssEksternId":"80000000001","navn":"Byrå AS","orgNummer":"123456789"}"""
-        server
-            .expect(requestTo("$BASE_URL/api/tss/orgnr/123456789"))
-            .andExpect(method(HttpMethod.GET))
-            .andRespond(suksess(samhandler))
-        server
-            .expect(requestTo("$BASE_URL/api/tss/tssnr/80000000001"))
-            .andExpect(method(HttpMethod.GET))
-            .andRespond(suksess(samhandler))
-        server
-            .expect(requestTo("$BASE_URL/api/tss/navn"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.navn").value("Byrå"))
-            .andExpect(jsonPath("$.side").value(1))
-            .andRespond(suksess("""{"finnesMerInfo":false,"samhandlere":[$samhandler]}"""))
+    @Nested
+    inner class Samhandler {
+        @Test
+        fun `samhandler hentes på orgnr og tssnr og søkes på navn`() {
+            // Arrange
+            val samhandler = """{"tssEksternId":"80000000001","navn":"Byrå AS","orgNummer":"123456789"}"""
+            server
+                .expect(requestTo("$BASE_URL/api/tss/orgnr/123456789"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(suksess(samhandler))
+            server
+                .expect(requestTo("$BASE_URL/api/tss/tssnr/80000000001"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(suksess(samhandler))
+            server
+                .expect(requestTo("$BASE_URL/api/tss/navn"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.navn").value("Byrå"))
+                .andExpect(jsonPath("$.side").value(1))
+                .andRespond(suksess("""{"finnesMerInfo":false,"samhandlere":[$samhandler]}"""))
 
-        // Act
-        val medOrgnr = samhandlerKlient.hentSamhandler("123456789")
-        val medTssnr = samhandlerKlient.hentSamhandlerMedTssNr("80000000001")
-        val søk = samhandlerKlient.søkSamhandlere(SøkSamhandlerInfoRequest(navn = "Byrå", side = 1))
+            // Act
+            val medOrgnr = samhandlerKlient.hentSamhandler("123456789")
+            val medTssnr = samhandlerKlient.hentSamhandlerMedTssNr("80000000001")
+            val søk = samhandlerKlient.søkSamhandlere(SøkSamhandlerInfoRequest(navn = "Byrå", side = 1))
 
-        // Assert
-        assertThat(medOrgnr.tssEksternId).isEqualTo("80000000001")
-        assertThat(medTssnr.orgNummer).isEqualTo("123456789")
-        assertThat(søk.samhandlere).singleElement().extracting { it.navn }.isEqualTo("Byrå AS")
-    }
+            // Assert
+            assertThat(medOrgnr.tssEksternId).isEqualTo("80000000001")
+            assertThat(medTssnr.orgNummer).isEqualTo("123456789")
+            assertThat(søk.samhandlere).singleElement().extracting { it.navn }.isEqualTo("Byrå AS")
+        }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["", "12345678a", "../1", "1 2"])
-    fun `ugyldig orgnr eller tssnr avvises før HTTP-kall`(ident: String) {
-        // Act & Assert
-        assertThrows<IllegalArgumentException> { samhandlerKlient.hentSamhandler(ident) }
-        assertThrows<IllegalArgumentException> { samhandlerKlient.hentSamhandlerMedTssNr(ident) }
+        @ParameterizedTest
+        @ValueSource(strings = ["", "12345678a", "../1", "1 2"])
+        fun `ugyldig orgnr eller tssnr avvises før HTTP-kall`(ident: String) {
+            // Act & Assert
+            assertThrows<IllegalArgumentException> { samhandlerKlient.hentSamhandler(ident) }
+            assertThrows<IllegalArgumentException> { samhandlerKlient.hentSamhandlerMedTssNr(ident) }
+        }
     }
 
     private fun suksess(data: String) =

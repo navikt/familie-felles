@@ -8,6 +8,7 @@ import no.nav.familie.log.mdc.MDCConstants
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -61,147 +62,156 @@ class OppdragFeilhåndteringTest {
         }
     }
 
-    @Test
-    fun `Ressurs med feilstatus og HTTP 200 gir RESSURS_FEIL med melding fra backend`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andRespond(withSuccess(ressurs(status = "FEILET", melding = "Fant ikke oppdrag"), MediaType.APPLICATION_JSON))
+    @Nested
+    inner class Feilklassifisering {
+        @Test
+        fun `Ressurs med feilstatus og HTTP 200 gir RESSURS_FEIL med melding fra backend`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andRespond(withSuccess(ressurs(status = "FEILET", melding = "Fant ikke oppdrag"), MediaType.APPLICATION_JSON))
 
-        // Act
-        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
+            // Act
+            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
-        // Assert
-        assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.RESSURS_FEIL)
-        assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.HENT_STATUS)
-        assertThat(feil.httpStatus).isNull()
-        assertThat(feil.message).isEqualTo("Fant ikke oppdrag")
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.RESSURS_FEIL)
+            assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.HENT_STATUS)
+            assertThat(feil.httpStatus).isNull()
+            assertThat(feil.message).isEqualTo("Fant ikke oppdrag")
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = [404, 409, 500])
+        fun `HTTP-feil gir HTTP med status og melding fra Ressurs-body`(status: Int) {
+            // Arrange
+            server
+                .expect(once(), requestTo("$BASE_URL/api/oppdrag/manuell-kvittering"))
+                .andRespond(
+                    withStatus(HttpStatus.valueOf(status))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(ressurs(status = "FEILET", melding = "Feil fra backend")),
+                )
+
+            // Act
+            val feil = assertThrows<OppdragException> { klient.opprettManuellKvittering(OPPDRAG_ID) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
+            assertThat(feil.httpStatus).isEqualTo(status)
+            assertThat(feil.message).isEqualTo("Feil fra backend")
+            assertThat(feil.message).doesNotContain("stacktrace-fra-backend")
+        }
+
+        @Test
+        fun `HTTP-feil uten lesbar body gir standardmelding uten personident`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND).body("ikke json"))
+
+            // Act
+            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
+
+            // Assert
+            assertThat(feil.message).startsWith("Kall mot familie-oppdrag-backend feilet").doesNotContain(IDENT)
+        }
+
+        @Test
+        fun `timeout gir TRANSPORT`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/oppdrag"))
+                .andRespond(withException(SocketTimeoutException("timeout")))
+
+            // Act
+            val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
+            assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.IVERKSETT_OPPDRAG)
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["", """{"data":null,"status":"SUKSESS","melding":"OK"}"""])
+        fun `tom body eller data null gir UGYLDIG_RESPONS`(body: String) {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON))
+
+            // Act
+            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
+        }
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = [404, 409, 500])
-    fun `HTTP-feil gir HTTP med status og melding fra Ressurs-body`(status: Int) {
-        // Arrange
-        server
-            .expect(once(), requestTo("$BASE_URL/api/oppdrag/manuell-kvittering"))
-            .andRespond(
-                withStatus(HttpStatus.valueOf(status))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(ressurs(status = "FEILET", melding = "Feil fra backend")),
-            )
+    @Nested
+    inner class KorrelasjonsId {
+        @Test
+        fun `korrelasjonsId hentes fra eksisterende callId i MDC, som beholdes`() {
+            // Arrange
+            MDC.put(MDCConstants.MDC_CALL_ID, "call-id-fra-mdc")
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andExpect { assertThat(it.headers["Nav-Call-Id"]).containsExactly("call-id-fra-mdc") }
+                .andRespond(withStatus(HttpStatus.NOT_FOUND))
 
-        // Act
-        val feil = assertThrows<OppdragException> { klient.opprettManuellKvittering(OPPDRAG_ID) }
+            // Act
+            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
-        // Assert
-        assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
-        assertThat(feil.httpStatus).isEqualTo(status)
-        assertThat(feil.message).isEqualTo("Feil fra backend")
-        assertThat(feil.message).doesNotContain("stacktrace-fra-backend")
+            // Assert
+            assertThat(feil.korrelasjonsId).isEqualTo("call-id-fra-mdc")
+            assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isEqualTo("call-id-fra-mdc")
+        }
+
+        @Test
+        fun `uten callId i MDC er korrelasjonsId null og klienten skriver ikke til MDC`() {
+            // Arrange
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND))
+
+            // Act
+            val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
+
+            // Assert
+            assertThat(feil.korrelasjonsId).isNull()
+            assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isNull()
+        }
     }
 
-    @Test
-    fun `HTTP-feil uten lesbar body gir standardmelding uten personident`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andRespond(withStatus(HttpStatus.NOT_FOUND).body("ikke json"))
+    @Nested
+    inner class Retry {
+        @Test
+        fun `hentStatus gjentas ved 503`() {
+            // Arrange
+            server
+                .expect(times(2), requestTo("$BASE_URL/api/status"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
+            server
+                .expect(requestTo("$BASE_URL/api/status"))
+                .andRespond(withSuccess(ressurs(data = "\"KVITTERT_OK\""), MediaType.APPLICATION_JSON))
 
-        // Act
-        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
+            // Act & Assert
+            assertThat(klient.hentStatus(OPPDRAG_ID)).isNotNull()
+        }
 
-        // Assert
-        assertThat(feil.message).startsWith("Kall mot familie-oppdrag-backend feilet").doesNotContain(IDENT)
-    }
+        @Test
+        fun `iverksettOppdrag gjentas ikke ved 503`() {
+            // Arrange
+            server
+                .expect(once(), requestTo("$BASE_URL/api/oppdrag"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
 
-    @Test
-    fun `timeout gir TRANSPORT`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/oppdrag"))
-            .andRespond(withException(SocketTimeoutException("timeout")))
+            // Act
+            val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
 
-        // Act
-        val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
-
-        // Assert
-        assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
-        assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.IVERKSETT_OPPDRAG)
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["", """{"data":null,"status":"SUKSESS","melding":"OK"}"""])
-    fun `tom body eller data null gir UGYLDIG_RESPONS`(body: String) {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andRespond(withSuccess(body, MediaType.APPLICATION_JSON))
-
-        // Act
-        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
-
-        // Assert
-        assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
-    }
-
-    @Test
-    fun `korrelasjonsId hentes fra eksisterende callId i MDC, som beholdes`() {
-        // Arrange
-        MDC.put(MDCConstants.MDC_CALL_ID, "call-id-fra-mdc")
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andExpect { assertThat(it.headers["Nav-Call-Id"]).containsExactly("call-id-fra-mdc") }
-            .andRespond(withStatus(HttpStatus.NOT_FOUND))
-
-        // Act
-        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
-
-        // Assert
-        assertThat(feil.korrelasjonsId).isEqualTo("call-id-fra-mdc")
-        assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isEqualTo("call-id-fra-mdc")
-    }
-
-    @Test
-    fun `uten callId i MDC er korrelasjonsId null og klienten skriver ikke til MDC`() {
-        // Arrange
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andRespond(withStatus(HttpStatus.NOT_FOUND))
-
-        // Act
-        val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
-
-        // Assert
-        assertThat(feil.korrelasjonsId).isNull()
-        assertThat(MDC.get(MDCConstants.MDC_CALL_ID)).isNull()
-    }
-
-    @Test
-    fun `hentStatus gjentas ved 503`() {
-        // Arrange
-        server
-            .expect(times(2), requestTo("$BASE_URL/api/status"))
-            .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
-        server
-            .expect(requestTo("$BASE_URL/api/status"))
-            .andRespond(withSuccess(ressurs(data = "\"KVITTERT_OK\""), MediaType.APPLICATION_JSON))
-
-        // Act & Assert
-        assertThat(klient.hentStatus(OPPDRAG_ID)).isNotNull()
-    }
-
-    @Test
-    fun `iverksettOppdrag gjentas ikke ved 503`() {
-        // Arrange
-        server
-            .expect(once(), requestTo("$BASE_URL/api/oppdrag"))
-            .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
-
-        // Act
-        val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
-
-        // Assert
-        assertThat(feil.httpStatus).isEqualTo(503)
+            // Assert
+            assertThat(feil.httpStatus).isEqualTo(503)
+        }
     }
 
     private fun ressurs(
