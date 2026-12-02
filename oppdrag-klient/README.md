@@ -12,7 +12,7 @@ Typede REST-klienter mot familie-oppdrag-backend for oppdrag, simulering, avstem
 | `hentStatus(OppdragId)` | `POST /api/status` | `OppdragStatus` | Ja |
 | `opprettManuellKvittering(OppdragId)` | `POST /api/oppdrag/manuell-kvittering` | `OppdragStatus` | Nei |
 
-HTTP 409 fra `iverksettOppdrag` betyr at oppdraget allerede er mottatt. HTTP 409 fra `opprettManuellKvittering` betyr at oppdraget allerede er kvittert. `hentStatus` gir HTTP 404 når backend ikke finner oppdraget eller statusoppslaget feiler.
+HTTP 409 fra `iverksettOppdrag` betyr at oppdraget allerede er mottatt. HTTP 409 fra `opprettManuellKvittering` betyr at oppdraget allerede er kvittert. `hentStatus` gir HTTP 404 bare når oppdraget ikke finnes. Andre feil i backend, også databasefeil, gir HTTP 500. Kvitteringsfeil fra Oppdrag, som `KVITTERT_FUNKSJONELL_FEIL`, `KVITTERT_TEKNISK_FEIL`, `KVITTERT_MED_MANGLER` og `KVITTERT_UKJENT`, returneres som vanlig `OppdragStatus` og ikke som exception. `LAGT_PÅ_KØ` betyr at kvitteringen ikke er mottatt ennå.
 
 ### `SimuleringKlient`
 

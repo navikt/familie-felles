@@ -36,7 +36,12 @@ sealed class OppdragKlient(
         )
     }
 
-    /** Henter kvitteringsstatus. Gjentas ved HTTP 502, 503 og 504. HTTP 404 betyr at oppdraget ikke finnes. */
+    /**
+     * Henter kvitteringsstatus. Gjentas ved HTTP 502, 503 og 504.
+     *
+     * HTTP 404 betyr bare at oppdraget ikke finnes. Kvitteringsfeil fra Oppdrag returneres som [OppdragStatus],
+     * ikke som exception. [OppdragStatus.LAGT_PÅ_KØ] betyr at kvitteringen ikke er mottatt ennå.
+     */
     fun hentStatus(oppdragId: OppdragId): OppdragStatus {
         validerFagsystem(oppdragId.fagsystem, fagsystem)
         return kall.post(
