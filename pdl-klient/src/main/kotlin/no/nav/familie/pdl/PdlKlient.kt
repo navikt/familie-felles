@@ -89,6 +89,7 @@ sealed class PdlKlient(
                 throw PdlException(
                     feiltype = UGYLDIG_RESPONS,
                     errors = respons.errors,
+                    httpStatus = utledHttpStatus(respons.errors),
                 )
             }
 
@@ -143,6 +144,23 @@ sealed class PdlKlient(
             feiltype = UGYLDIG_RESPONS,
             message = stier?.let { "Kall mot PDL feilet: Svar kunne ikke leses: $it" },
         )
+    }
+
+    private fun utledHttpStatus(errors: List<PdlFeil>): Int? {
+        val koder = errors.mapNotNull { it.extensions?.code }.toSet()
+        return HTTP_STATUS_FOR_GRAPHQL_KODE.entries.firstOrNull { it.key in koder }?.value
+    }
+
+    private companion object {
+        // Rekkefølgen er prioriteten når svaret har flere feil
+        val HTTP_STATUS_FOR_GRAPHQL_KODE =
+            linkedMapOf(
+                "unauthenticated" to 401,
+                "unauthorized" to 403,
+                "not_found" to 404,
+                "bad_request" to 400,
+                "server_error" to 500,
+            )
     }
 }
 

@@ -273,7 +273,7 @@ class PdlKlientTest {
         ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=$forventetHttpStatus, errors=: $forventetFeilmelding")
         assertThat(deserialiserFeil(body)).containsExactly(forventetFeil)
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(forventetHttpStatus)
         assertThat(feil.cause).isNull()
         assertThat(feil.suppressed).isEmpty()
         assertThat(feil.stackTraceToString()).doesNotContain("persondata")
@@ -284,6 +284,7 @@ class PdlKlientTest {
     fun `bevarer feilkoder og feil uten klassifisering`(
         body: String,
         forventedeFeil: List<PdlFeil>,
+        forventetHttpStatus: Int?,
     ) {
         // Arrange
         server
@@ -297,7 +298,25 @@ class PdlKlientTest {
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(deserialiserFeil(body)).containsExactlyElementsOf(forventedeFeil)
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(forventetHttpStatus)
+        assertThat(feil.cause).isNull()
+    }
+
+    @ParameterizedTest
+    @MethodSource("graphqlFeilstatusPrioritet")
+    fun `graphql-feilstatus følger prioritert kode uavhengig av rekkefølge`(
+        body: String,
+        forventetHttpStatus: Int,
+    ) {
+        server
+            .expect(once(), requestTo(GRAPHQL_URL))
+            .andRespond { mockRespons(body) }
+
+        val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
+
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
+        assertThat(feil.httpStatus).isEqualTo(forventetHttpStatus)
+        assertThat(feil.message).contains("httpStatus=$forventetHttpStatus")
         assertThat(feil.cause).isNull()
     }
 
@@ -353,7 +372,7 @@ class PdlKlientTest {
         // Assert
         assertThat(deserialiserFeil(body)).containsExactly(forventetFeil)
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(403)
     }
 
     @Test
@@ -457,7 +476,7 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(404)
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(deserialiserFeil(body)).containsExactly(forventetFeil)
         assertThat(deserialiserFeil(body).single().toString()).contains(*synligeVerdier)
@@ -512,7 +531,7 @@ class PdlKlientTest {
     @Test
     fun `errors uten meldinger bruker standardtekst`() {
         // Arrange
-        val body = """{"errors":[{"message":null},{"message":""},{"message":"   "}]}"""
+        val body = """{"errors":[{"message":null,"extensions":{"code":"server_error"}},{"message":""},{"message":"   "}]}"""
         server
             .expect(once(), requestTo(GRAPHQL_URL))
             .andRespond { mockRespons(body) }
@@ -521,9 +540,9 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=500")
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(500)
         assertThat(deserialiserFeil(body)).hasSize(3)
     }
 
@@ -822,9 +841,9 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<TestSvarMedPerson>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Fant ikke person")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=: Fant ikke person")
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.httpStatus).isNull()
+        assertThat(feil.httpStatus).isEqualTo(404)
         assertThat(deserialiserFeil(body)).containsExactly(PdlFeil("Fant ikke person", PdlFeilExtensions("not_found")))
         assertThat(feil.cause).isNull()
     }
@@ -983,10 +1002,10 @@ class PdlKlientTest {
                     PdlFeil(message = "Fant ikke person"),
                 ),
                 arguments(
-                    """{"data":"persondata","errors":[{"message":"Ikke tilgang"}]}""",
+                    """{"data":"persondata","errors":[{"message":"Ikke tilgang","extensions":{"code":"unauthorized"}}]}""",
                     "Ikke tilgang",
-                    null,
-                    PdlFeil(message = "Ikke tilgang"),
+                    403,
+                    PdlFeil(message = "Ikke tilgang", extensions = PdlFeilExtensions("unauthorized")),
                 ),
             )
 
@@ -1011,6 +1030,7 @@ class PdlKlientTest {
                 arguments(
                     """{"errors":[{"message":"Fant ikke person","extensions":{"code":"not_found"}}]}""",
                     listOf(PdlFeil("Fant ikke person", PdlFeilExtensions("not_found"))),
+                    404,
                 ),
                 arguments(
                     """
@@ -1023,6 +1043,7 @@ class PdlKlientTest {
                         PdlFeil("Fant ikke person", PdlFeilExtensions("not_found")),
                         PdlFeil("Fant ikke adresse", PdlFeilExtensions("not_found")),
                     ),
+                    404,
                 ),
                 arguments(
                     """
@@ -1037,20 +1058,74 @@ class PdlKlientTest {
                         PdlFeil("Serverfeil", PdlFeilExtensions("server_error")),
                         PdlFeil("Ikke tilgang", PdlFeilExtensions("unauthorized")),
                     ),
+                    403,
                 ),
-                arguments("""{"errors":[{"message":"Mangler"}]}""", listOf(PdlFeil("Mangler"))),
-                arguments("""{"errors":[{"message":"Mangler","extensions":null}]}""", listOf(PdlFeil("Mangler"))),
+                arguments("""{"errors":[{"message":"Mangler"}]}""", listOf(PdlFeil("Mangler")), null),
+                arguments("""{"errors":[{"message":"Mangler","extensions":null}]}""", listOf(PdlFeil("Mangler")), null),
                 arguments(
                     """{"errors":[{"message":"Mangler","extensions":{"code":null}}]}""",
                     listOf(PdlFeil("Mangler", PdlFeilExtensions())),
+                    null,
                 ),
                 arguments(
                     """{"errors":[{"message":"Mangler","extensions":{"code":"future_code"}}]}""",
                     listOf(PdlFeil("Mangler", PdlFeilExtensions("future_code"))),
+                    null,
                 ),
                 arguments(
                     """{"errors":[{"message":"Mangler","extensions":{"code":"NOT_FOUND"}}]}""",
                     listOf(PdlFeil("Mangler", PdlFeilExtensions("NOT_FOUND"))),
+                    null,
+                ),
+                arguments(
+                    """{"errors":[{"message":"Mangler","extensions":{"code":"forbidden"}}]}""",
+                    listOf(PdlFeil("Mangler", PdlFeilExtensions("forbidden"))),
+                    null,
+                ),
+                arguments(
+                    """{"errors":[{"message":"Mangler","extensions":{"code":"unauthenticated"}}]}""",
+                    listOf(PdlFeil("Mangler", PdlFeilExtensions("unauthenticated"))),
+                    401,
+                ),
+                arguments(
+                    """{"errors":[{"message":"Mangler","extensions":{"code":"unauthorized"}}]}""",
+                    listOf(PdlFeil("Mangler", PdlFeilExtensions("unauthorized"))),
+                    403,
+                ),
+                arguments(
+                    """{"errors":[{"message":"Mangler","extensions":{"code":"bad_request"}}]}""",
+                    listOf(PdlFeil("Mangler", PdlFeilExtensions("bad_request"))),
+                    400,
+                ),
+                arguments(
+                    """{"errors":[{"message":"Mangler","extensions":{"code":"server_error"}}]}""",
+                    listOf(PdlFeil("Mangler", PdlFeilExtensions("server_error"))),
+                    500,
+                ),
+            )
+
+        @JvmStatic
+        fun graphqlFeilstatusPrioritet(): List<Arguments> =
+            listOf(
+                arguments(
+                    """{"errors":[{"extensions":{"code":"unauthorized"}},{"extensions":{"code":"unauthenticated"}}]}""",
+                    401,
+                ),
+                arguments(
+                    """{"errors":[{"extensions":{"code":"unauthenticated"}},{"extensions":{"code":"unauthorized"}}]}""",
+                    401,
+                ),
+                arguments(
+                    """{"errors":[{"extensions":{"code":"server_error"}},{"extensions":{"code":"bad_request"}},{"extensions":{"code":"not_found"}},{"extensions":{"code":"unauthorized"}}]}""",
+                    403,
+                ),
+                arguments(
+                    """{"errors":[{"extensions":{"code":"server_error"}},{"extensions":{"code":"bad_request"}},{"extensions":{"code":"not_found"}}]}""",
+                    404,
+                ),
+                arguments(
+                    """{"errors":[{"extensions":{"code":"server_error"}},{"extensions":{"code":"bad_request"}}]}""",
+                    400,
                 ),
             )
 
