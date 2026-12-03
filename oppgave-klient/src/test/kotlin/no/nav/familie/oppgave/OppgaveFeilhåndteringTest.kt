@@ -62,6 +62,27 @@ class OppgaveFeilhåndteringTest {
     }
 
     @Test
+    fun `konstruktør bruker operasjon korrelasjons-id feiltype status cause og message i ny rekkefølge`() {
+        val cause = IllegalStateException("syntetisk feil")
+        val feil =
+            OppgaveException(
+                OppgaveOperasjon.HENT_OPPGAVE,
+                CORRELATION_ID,
+                Feiltype.TRANSPORT,
+                503,
+                cause,
+                "syntetisk melding",
+            )
+
+        assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
+        assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
+        assertThat(feil.httpStatus).isEqualTo(503)
+        assertThat(feil.cause).isSameAs(cause)
+        assertThat(feil.message).isEqualTo("syntetisk melding")
+    }
+
+    @Test
     fun `HTTP-feil med gyldig feilmelding setter message til feilmeldingen og beholder metadata og original respons`() {
         // Arrange
         val feilmelding = "  første linje\r\nandre linje  "

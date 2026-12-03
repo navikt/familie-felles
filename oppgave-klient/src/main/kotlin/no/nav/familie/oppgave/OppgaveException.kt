@@ -16,11 +16,11 @@ enum class OppgaveOperasjon {
  */
 class OppgaveException(
     val operasjon: OppgaveOperasjon,
-    feiltype: Feiltype,
-    httpStatus: Int?,
     val korrelasjonsId: String,
-    message: String? = null,
+    feiltype: Feiltype,
+    httpStatus: Int? = null,
     cause: Throwable? = null,
+    message: String? = null,
 ) : KlientException(
         feiltype = feiltype,
         httpStatus = httpStatus,

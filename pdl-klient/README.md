@@ -178,7 +178,11 @@ Dette er programmeringsfeil, så de kastes ikke som `PdlException`.
 
 ## Feil
 
-Feil fra kallet mot PDL kastes som `PdlException`:
+Feil fra kallet mot PDL kastes som `PdlException`.
+
+`PdlException` bruker argumentrekkefølgen `errors`, `feiltype`, `httpStatus`, `cause`, `message`. `feiltype` har ingen standardverdi.
+Når `message` er null, brukes `Kall mot PDL feilet`. En eksplisitt melding beholdes uendret, også tom streng.
+`errors` er kun en konstruktørparameter, ikke en offentlig egenskap. Kolonnen `errors` nedenfor viser hva klienten sender til konstruktøren.
 
 | Situasjon                                           | `message`                                                     | `errors`             | `httpStatus` | `cause`                               |
 |-----------------------------------------------------|---------------------------------------------------------------|----------------------|--------------|---------------------------------------|
@@ -188,18 +192,11 @@ Feil fra kallet mot PDL kastes som `PdlException`:
 | Svaret mangler body eller `data`                    | `Svar fra PDL mangler body` eller `Svar fra PDL mangler data` | Tom                  | `null`       | `null`                                |
 | Nettverks-, token- eller manglende brukertoken-feil | `Kall mot PDL feilet`                                         | Tom                  | `null`       | Den opprinnelige feilen               |
 
-Klienten tolker ikke feilkodene. Sjekk `extensions.code` selv, for eksempel:
-
-```kotlin
-catch(feil: PdlException) {
-    if (feil.errors.any { it.extensions?.code == "not_found" }) {
-        // personen finnes ikke
-    }
-}
-```
+Klienten utleder ikke HTTP-status fra GraphQL-feilkoder. `PdlException.feilmelding` er fjernet.
+Konsumenter som brukte `feilmelding` eller `errors`, må oppdateres og kompileres på nytt.
 
 `PdlFeil` inneholder `message`, `locations`, `path` og `extensions` med `code`, `details` og `classification`. Ukjente
-felt ignoreres. `feilmelding` setter sammen `message` og alle meldingene fra PDL.
+felt ignoreres.
 
 `PdlRespons` leser også advarsler fra `extensions.warnings` inn i `PdlAdvarsel` med `query`, `id`, `code`, `message`
 og `details`. `hent` returnerer bare `data`, så appen får ikke advarslene ennå. PDL bruker advarsler blant annet når

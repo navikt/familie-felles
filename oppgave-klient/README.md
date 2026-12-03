@@ -214,7 +214,10 @@ Klienten skriver ikke til MDC. Appen må videreføre konteksten ved trådbytte o
 ## Feil
 
 Feil fra HTTP-operasjonene kastes som `OppgaveException`, med `operasjon`, `feiltype`, eventuell `httpStatus`
-og `korrelasjonsId`:
+og `korrelasjonsId`.
+
+`OppgaveException` bruker argumentrekkefølgen `operasjon`, `korrelasjonsId`, `feiltype`, `httpStatus`,
+`cause`, `message`. `httpStatus` har null som standardverdi. Oppdater posisjonelle konstruktørkall og kompiler på nytt.
 
 | Situasjon                                       | `feiltype`        | `httpStatus` | `cause`                                   |
 |-------------------------------------------------|-------------------|--------------|-------------------------------------------|

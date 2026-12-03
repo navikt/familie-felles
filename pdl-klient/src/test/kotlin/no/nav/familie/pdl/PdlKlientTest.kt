@@ -252,7 +252,7 @@ class PdlKlientTest {
 
     @ParameterizedTest
     @MethodSource("graphqlFeilMedOgUtenData")
-    fun `graphql errors og partialdata bevarer PDL-meldinger`(
+    fun `graphql errors og partialdata gir generisk klientfeil`(
         body: String,
         forventetMelding: String,
     ) {
@@ -268,7 +268,8 @@ class PdlKlientTest {
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
         assertThat((feil as KlientException).feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-        assertThat(feil.feilmelding).contains("Svar fra PDL inneholder feil", forventetMelding)
+        assertThat(jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors.mapNotNull { it.message })
+            .contains(forventetMelding)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.cause).isNull()
         assertThat(feil.suppressed).isEmpty()
@@ -291,38 +292,37 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
-        assertThat(feil.errors).containsExactlyElementsOf(forventedeFeil)
+        assertThat(jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors)
+            .containsExactlyElementsOf(forventedeFeil)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.cause).isNull()
     }
 
     @Test
-    fun `bevarer PDL-feilklassifisering og dokumenterte extensions i exception`() {
+    fun `bevarer PDL-feilklassifisering og dokumenterte extensions i responsen`() {
         // Arrange
-        server.expect(once(), requestTo(GRAPHQL_URL)).andRespond {
-            mockRespons(
-                """
+        val body =
+            """
+            {
+              "errors": [
                 {
-                  "errors": [
-                    {
-                      "message": "Ikke tilgang",
-                      "locations": [{"line": 2, "column": 7}],
-                      "path": ["hentPerson", "adresse"],
-                      "extensions": {
-                        "code": "unauthorized",
-                        "details": {
-                          "type": "abac-deny",
-                          "cause": "cause-0001-manglerrolle",
-                          "policy": "adressebeskyttelse_strengt_fortrolig_adresse"
-                        },
-                        "classification": "ExecutionAborted"
-                      }
-                    }
-                  ]
+                  "message": "Ikke tilgang",
+                  "locations": [{"line": 2, "column": 7}],
+                  "path": ["hentPerson", "adresse"],
+                  "extensions": {
+                    "code": "unauthorized",
+                    "details": {
+                      "type": "abac-deny",
+                      "cause": "cause-0001-manglerrolle",
+                      "policy": "adressebeskyttelse_strengt_fortrolig_adresse"
+                    },
+                    "classification": "ExecutionAborted"
+                  }
                 }
-                """.trimIndent(),
-            )
-        }
+              ]
+            }
+            """.trimIndent()
+        server.expect(once(), requestTo(GRAPHQL_URL)).andRespond { mockRespons(body) }
 
         val forventetFeil =
             PdlFeil(
@@ -346,38 +346,36 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.errors).containsExactly(forventetFeil)
+        assertThat(jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors).containsExactly(forventetFeil)
     }
 
     @Test
     fun `bevarer nestet struktur i details og ukjent klassifisering`() {
         // Arrange
-        server.expect(once(), requestTo(GRAPHQL_URL)).andRespond {
-            mockRespons(
-                """
+        val body =
+            """
+            {
+              "errors": [
                 {
-                  "errors": [
-                    {
-                      "message": "Nested metadata",
-                      "extensions": {
-                        "details": {
-                          "nested": {"items": ["tekst", true, null], "enabled": false},
-                          "nothing": null
-                        },
-                        "classification": "FutureClassification"
-                      }
-                    }
-                  ]
+                  "message": "Nested metadata",
+                  "extensions": {
+                    "details": {
+                      "nested": {"items": ["tekst", true, null], "enabled": false},
+                      "nothing": null
+                    },
+                    "classification": "FutureClassification"
+                  }
                 }
-                """.trimIndent(),
-            )
-        }
+              ]
+            }
+            """.trimIndent()
+        server.expect(once(), requestTo(GRAPHQL_URL)).andRespond { mockRespons(body) }
 
         // Act
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        val extensions = feil.errors.single().extensions
+        val extensions = jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors.single().extensions
         assertThat(extensions?.details)
             .isEqualTo(
                 mapOf(
@@ -405,7 +403,7 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        val extensions = feil.errors.single().extensions
+        val extensions = jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors.single().extensions
         assertThat(extensions?.details).isNull()
         assertThat(extensions?.classification).isNull()
     }
@@ -451,25 +449,17 @@ class PdlKlientTest {
         // Assert
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(feil.httpStatus).isNull()
-        assertThat(feil.errors).containsExactly(forventetFeil)
-        assertThat(feil.errors.single().toString()).contains(*synligeVerdier)
-        assertThat(
-            feil.errors
-                .single()
-                .extensions
-                .toString(),
-        ).contains("not_found")
-        assertThat(feil.errors.toString()).contains(*synligeVerdier)
-        arrayOf(
-            "detaljer",
-            "fremtidig",
-            "respons",
-            "persondata",
-        ).filter(String::isNotEmpty)
-            .forEach { assertThat(feil.errors.toString()).doesNotContain(it) }
+        val responsfeil = jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors
+        assertThat(responsfeil).containsExactly(forventetFeil)
+        assertThat(responsfeil.single().toString()).contains(*synligeVerdier)
+        assertThat(responsfeil.single().extensions.toString()).contains("not_found")
+        assertThat(responsfeil.toString()).contains(*synligeVerdier)
+        arrayOf("detaljer", "fremtidig", "respons", "persondata")
+            .filter(String::isNotEmpty)
+            .forEach { assertThat(responsfeil.toString()).doesNotContain(it) }
         arrayOf(body, "persondata", "hentPerson", "not_found")
             .filter(String::isNotEmpty)
-            .forEach { assertThat(feil.feilmelding).doesNotContain(it) }
+            .forEach { assertThat(feil.message.orEmpty()).doesNotContain(it) }
         arrayOf("persondata")
             .filter(String::isNotEmpty)
             .forEach { assertThat(feil.toString()).doesNotContain(it) }
@@ -481,20 +471,22 @@ class PdlKlientTest {
     @Test
     fun `graphql-feil uten metadata har nullable locations og path`() {
         // Arrange
+        val body = """{"errors":[{"message":"melding"},{"message":"annen melding","locations":null,"path":null}]}"""
         server
             .expect(once(), requestTo(GRAPHQL_URL))
-            .andRespond { mockRespons("""{"errors":[{"message":"melding"},{"message":"annen melding","locations":null,"path":null}]}""") }
+            .andRespond { mockRespons(body) }
 
         // Act
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.errors)
+        val errors = jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors
+        assertThat(errors)
             .containsExactly(
                 PdlFeil(message = "melding"),
                 PdlFeil(message = "annen melding", locations = null, path = null),
             )
-        feil.errors.forEach {
+        errors.forEach {
             assertThat(it.locations).isNull()
             assertThat(it.path).isNull()
         }
@@ -512,22 +504,8 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
-        assertThat(feil.feilmelding).isEqualTo("Svar fra PDL inneholder feil")
-    }
-
-    @Test
-    fun `flere PDL-meldinger beholdes i samme feilmelding`() {
-        // Arrange
-        server
-            .expect(once(), requestTo(GRAPHQL_URL))
-            .andRespond { mockRespons("""{"errors":[{"message":"Fant ikke person"},{"message":"Ikke tilgang"}]}""") }
-
-        // Act
-        val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
-
-        // Assert
-        assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
-        assertThat(feil.feilmelding).isEqualTo("Svar fra PDL inneholder feil: Fant ikke person; Ikke tilgang")
+        assertThat(jacksonObjectMapper().readValue<PdlRespons<Any?>>("""{"errors":[{"message":null},{"message":""},{"message":"   "}]}""").errors)
+            .containsExactly(PdlFeil(message = null), PdlFeil(message = ""), PdlFeil(message = "   "))
     }
 
     @Test
@@ -559,13 +537,9 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
-        assertThat(feil.feilmelding).isEqualTo("Svar fra PDL inneholder feil: Fant\nikke\tperson\u2028klar")
-        assertThat(
-            feil.errors
-                .single()
-                .extensions
-                ?.details,
-        ).isEqualTo(mapOf("type" to "detaljer"))
+        val responsfeil = jacksonObjectMapper().readValue<PdlRespons<Any?>>(body).errors.single()
+        assertThat(responsfeil.message).isEqualTo("Fant\nikke\tperson\u2028klar")
+        assertThat(responsfeil.extensions?.details).isEqualTo(mapOf("type" to "detaljer"))
         assertThat(feil.cause).isNull()
         assertThat(feil.suppressed).isEmpty()
         arrayOf("persondata")
@@ -574,9 +548,9 @@ class PdlKlientTest {
         arrayOf(body)
             .filter(String::isNotEmpty)
             .forEach { assertThat(feil.message.orEmpty()).doesNotContain(it) }
-        arrayOf("hentPerson", "kode", "detaljer", "persondata")
+        arrayOf("hentPerson", "kode", "detaljer", "persondata", body)
             .filter(String::isNotEmpty)
-            .forEach { assertThat(feil.feilmelding).doesNotContain(it) }
+            .forEach { assertThat(feil.message.orEmpty()).doesNotContain(it) }
     }
 
     @ParameterizedTest
@@ -631,7 +605,6 @@ class PdlKlientTest {
         assertThat(klientFeil.httpStatus).isEqualTo(status)
         assertThat(klientFeil.cause).isSameAs(feil.cause)
         assertThat(feil.httpStatus).isEqualTo(status)
-        assertThat(feil.errors).isEmpty()
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
         val opprinneligFeil = feil.cause as RestClientResponseException
         assertThat(opprinneligFeil.statusCode.value()).isEqualTo(status)
@@ -742,7 +715,9 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
-        assertThat(feil.errors).containsExactly(PdlFeil("Fant ikke person", PdlFeilExtensions("not_found")))
+        assertThat(
+            jacksonObjectMapper().readValue<PdlRespons<Any?>>("""{"data":{"hentPerson":null},"errors":[{"message":"Fant ikke person","extensions":{"code":"not_found"}}]}""").errors,
+        ).containsExactly(PdlFeil("Fant ikke person", PdlFeilExtensions("not_found")))
         assertThat(feil.cause).isNull()
     }
 
@@ -765,7 +740,6 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).startsWith("Svar fra PDL kunne ikke leses").contains("hentPerson")
-        assertThat(feil.errors).isEmpty()
         assertThat(feil.cause).isNull()
         arrayOf("fnr")
             .filter(String::isNotEmpty)
@@ -808,26 +782,35 @@ class PdlKlientTest {
     fun `exception har enkel melding og status uten cause`() {
         // Arrange
         val melding = "Linje\r\nmed\tkontroll\u0001\u0001skift\u2028klar"
-        val mutableErrors = mutableListOf(PdlFeil("melding"))
+        val errors = listOf(PdlFeil("melding"))
         val originalFeil = IllegalStateException("cause")
 
         // Act
-        val standard = PdlException(Feiltype.TRANSPORT)
-        val feil = PdlException(Feiltype.HTTP, message = melding, httpStatus = 403)
-        val kopi = PdlException(Feiltype.TRANSPORT, errors = mutableErrors)
-        mutableErrors.clear()
-        val medCause = PdlException(Feiltype.HTTP, "melding", mutableErrors, 500, originalFeil)
+        val standard = PdlException(feiltype = Feiltype.TRANSPORT)
+        val nullMelding = PdlException(feiltype = Feiltype.TRANSPORT, message = null)
+        val tomMelding = PdlException(feiltype = Feiltype.TRANSPORT, message = "")
+        val feil = PdlException(feiltype = Feiltype.HTTP, message = melding, httpStatus = 403)
+        val medCause =
+            PdlException(
+                errors = errors,
+                feiltype = Feiltype.HTTP,
+                httpStatus = 500,
+                cause = originalFeil,
+                message = "melding",
+            )
 
         // Assert
         assertThat(standard.message).isEqualTo("Kall mot PDL feilet")
+        assertThat(nullMelding.message).isEqualTo("Kall mot PDL feilet")
+        assertThat(tomMelding.message).isEqualTo("")
         assertThat(standard.httpStatus).isNull()
         assertThat(feil.message).isEqualTo(melding)
         assertThat(feil.httpStatus).isEqualTo(403)
         assertThat(feil.cause).isNull()
         assertThat(feil.suppressed).isEmpty()
-        assertThat(kopi.errors).isSameAs(mutableErrors)
-        assertThat(kopi.errors).isEmpty()
+        assertThat(medCause.httpStatus).isEqualTo(500)
         assertThat(medCause.cause).isSameAs(originalFeil)
+        assertThat((medCause as KlientException).feiltype).isEqualTo(Feiltype.HTTP)
     }
 
     private fun mockRespons(

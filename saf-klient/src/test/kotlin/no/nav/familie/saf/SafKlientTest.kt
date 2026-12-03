@@ -47,6 +47,20 @@ class SafKlientTest {
         server.verify()
     }
 
+    @Test
+    fun `SafException beholder konstruktørrekkefølge og skiller null fra tom melding`() {
+        val cause = IllegalStateException("syntetisk")
+        val standardmelding = SafException(emptyList(), Feiltype.TRANSPORT, cause, 502, null)
+        val tomMelding = SafException(emptyList(), Feiltype.TRANSPORT, cause, 502, "")
+
+        assertThat(standardmelding.message).isEqualTo("Kall mot Saf feilet")
+        assertThat(standardmelding.cause).isSameAs(cause)
+        assertThat(standardmelding.httpStatus).isEqualTo(502)
+        assertThat(tomMelding.message).isEmpty()
+        assertThat(tomMelding.cause).isSameAs(cause)
+        assertThat(tomMelding.httpStatus).isEqualTo(502)
+    }
+
     @Nested
     inner class Hent {
         @Test
@@ -119,19 +133,17 @@ class SafKlientTest {
             val path = "path"
             val classification = "classification"
             val resultat = "resultat"
+            val responsJson =
+                """{"data":{"resultat":"$resultat"},"errors":[{"message":"$message","locations":[{"line":1,"column":2}],"path":["$path",0],"extensions":{"code":"$code","classification":"$classification"}}]}"""
             server
                 .expect(once(), requestTo(GRAPHQL_URL))
-                .andRespond {
-                    mockRespons(
-                        """{"data":{"resultat":"$resultat"},"errors":[{"message":"$message","locations":[{"line":1,"column":2}],"path":["$path",0],"extensions":{"code":"$code","classification":"$classification"}}]}""",
-                    )
-                }
+                .andRespond { mockRespons(responsJson) }
 
             // Act
             val feil = assertThrows<SafException> { klient.hent<Map<String, String>>(QUERY, emptyMap()) }
 
             // Assert
-            val safFeil = feil.errors.single()
+            val safFeil = jacksonObjectMapper().readValue<SafRespons<Map<String, String>>>(responsJson).errors.single()
             assertThat(safFeil.message).isEqualTo(message)
             assertThat(safFeil.locations).containsExactly(mapOf("line" to 1, "column" to 2))
             assertThat(safFeil.path).containsExactly(path, 0)
@@ -145,15 +157,17 @@ class SafKlientTest {
         @Test
         fun `graphql errors uten extensions eller code bevarer null code`() {
             // Arrange
+            val responsJson = """{"errors":[{"message":"message"},{"extensions":{}}]}"""
             server
                 .expect(once(), requestTo(GRAPHQL_URL))
-                .andRespond { mockRespons("""{"errors":[{"message":"message"},{"extensions":{}}]}""") }
+                .andRespond { mockRespons(responsJson) }
 
             // Act
             val feil = assertThrows<SafException> { klient.hent<Map<String, String>>(QUERY, emptyMap()) }
 
             // Assert
-            assertThat(feil.errors.map { it.extensions?.code }).containsExactly(null, null)
+            val respons = jacksonObjectMapper().readValue<SafRespons<Map<String, String>>>(responsJson)
+            assertThat(respons.errors.map { it.extensions?.code }).containsExactly(null, null)
             assertThat(feil.httpStatus).isNull()
         }
 

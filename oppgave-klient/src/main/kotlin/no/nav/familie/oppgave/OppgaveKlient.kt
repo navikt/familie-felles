@@ -118,7 +118,12 @@ sealed class OppgaveKlient(
             korrelasjonsId ?: MDC.get(MDCConstants.MDC_CALL_ID) ?: UUID.randomUUID().toString()
         return runCatching { kallMedRetry { kall(valgtKorrelasjonsId) } }.fold(
             onSuccess = { respons ->
-                respons ?: throw OppgaveException(operasjon, Feiltype.UGYLDIG_RESPONS, null, valgtKorrelasjonsId)
+                respons ?: throw OppgaveException(
+                    operasjon = operasjon,
+                    korrelasjonsId = valgtKorrelasjonsId,
+                    feiltype = Feiltype.UGYLDIG_RESPONS,
+                    httpStatus = null,
+                )
             },
             onFailure = { feil -> håndterThrowable(feil, operasjon, valgtKorrelasjonsId) },
         )
@@ -132,26 +137,44 @@ sealed class OppgaveKlient(
         throw when (feil) {
             is RestClientResponseException -> {
                 OppgaveException(
-                    operasjon,
-                    Feiltype.HTTP,
-                    feil.statusCode.value(),
-                    korrelasjonsId,
-                    message = lesFeilmelding(feil),
+                    operasjon = operasjon,
+                    korrelasjonsId = korrelasjonsId,
+                    feiltype = Feiltype.HTTP,
+                    httpStatus = feil.statusCode.value(),
                     cause = feil,
+                    message = lesFeilmelding(feil),
                 )
             }
 
             is UnknownContentTypeException -> {
-                OppgaveException(operasjon, Feiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppgaveException(
+                    operasjon = operasjon,
+                    korrelasjonsId = korrelasjonsId,
+                    feiltype = Feiltype.UGYLDIG_RESPONS,
+                    httpStatus = null,
+                    cause = feil,
+                )
             }
 
             is RestClientException if feil.cause is HttpMessageConversionException -> {
-                OppgaveException(operasjon, Feiltype.UGYLDIG_RESPONS, null, korrelasjonsId, cause = feil)
+                OppgaveException(
+                    operasjon = operasjon,
+                    korrelasjonsId = korrelasjonsId,
+                    feiltype = Feiltype.UGYLDIG_RESPONS,
+                    httpStatus = null,
+                    cause = feil,
+                )
             }
 
             is Exception -> {
                 if (feil is InterruptedException) Thread.currentThread().interrupt()
-                OppgaveException(operasjon, Feiltype.TRANSPORT, null, korrelasjonsId, cause = feil)
+                OppgaveException(
+                    operasjon = operasjon,
+                    korrelasjonsId = korrelasjonsId,
+                    feiltype = Feiltype.TRANSPORT,
+                    httpStatus = null,
+                    cause = feil,
+                )
             }
 
             else -> {

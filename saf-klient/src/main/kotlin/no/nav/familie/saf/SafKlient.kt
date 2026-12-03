@@ -77,7 +77,7 @@ sealed class SafKlient(
 
     private fun <T> pakkUtData(respons: SafRespons<T>?): T =
         when {
-            respons == null -> throw SafException(Feiltype.UGYLDIG_RESPONS, "Svar fra Saf mangler body")
+            respons == null -> throw SafException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra Saf mangler body")
 
             respons.errors.isNotEmpty() -> throw SafException(
                 feiltype = Feiltype.UGYLDIG_RESPONS,
@@ -86,7 +86,7 @@ sealed class SafKlient(
                 httpStatus = utledHttpStatus(respons.errors),
             )
 
-            respons.data == null -> throw SafException(Feiltype.UGYLDIG_RESPONS, "Svar fra Saf mangler data")
+            respons.data == null -> throw SafException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra Saf mangler data")
 
             else -> respons.data
         }
@@ -109,7 +109,7 @@ sealed class SafKlient(
                     .accept(ALL)
                     .retrieve()
                     .body<ByteArray>()
-            } ?: throw SafException(Feiltype.UGYLDIG_RESPONS, "Svar fra Saf mangler body")
+            } ?: throw SafException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra Saf mangler body")
         }.getOrElse(::håndterThrowable)
 
     private fun håndterThrowable(feil: Throwable): Nothing =
@@ -155,7 +155,7 @@ sealed class SafKlient(
                         .joinToString(".") { it.propertyName ?: "[${it.index}]" }
                         .takeIf(String::isNotEmpty)
                 }.toList()
-        return SafException(Feiltype.UGYLDIG_RESPONS, "Svar fra Saf kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
+        return SafException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra Saf kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
     }
 
     private fun utledHttpStatus(errors: List<SafFeil>): Int? {

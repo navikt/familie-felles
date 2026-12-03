@@ -79,9 +79,9 @@ sealed class PdlKlient(
 
     private fun <T> pakkUtData(respons: PdlRespons<T>?): T =
         when {
-            respons == null -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL mangler body")
-            respons.errors.isNotEmpty() -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL inneholder feil", respons.errors)
-            respons.data == null -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL mangler data")
+            respons == null -> throw PdlException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra PDL mangler body")
+            respons.errors.isNotEmpty() -> throw PdlException(errors = respons.errors, feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra PDL inneholder feil")
+            respons.data == null -> throw PdlException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra PDL mangler data")
             else -> respons.data
         }
 
@@ -123,7 +123,7 @@ sealed class PdlKlient(
                         .joinToString(".") { it.propertyName ?: "[${it.index}]" }
                         .takeIf(String::isNotEmpty)
                 }.toList()
-        return PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
+        return PdlException(feiltype = Feiltype.UGYLDIG_RESPONS, message = "Svar fra PDL kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
     }
 }
 

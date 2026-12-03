@@ -179,7 +179,11 @@ må vurdere minnebruk ved store dokumenter og mange samtidige kall. Klienten har
 
 ## Feil
 
-Feil fra kallet mot Saf kastes som `SafException`:
+Feil fra kallet mot Saf kastes som `SafException`.
+
+`SafException` bruker argumentrekkefølgen `errors`, `feiltype`, `cause`, `httpStatus`, `message`. `feiltype` har ingen standardverdi.
+Når `message` er null, brukes `Kall mot Saf feilet`. En eksplisitt melding beholdes uendret, også tom streng.
+`errors` er kun en konstruktørparameter, ikke en offentlig egenskap. Kolonnen `errors` nedenfor viser hva klienten sender til konstruktøren.
 
 | Situasjon                                         | `message`                                                                      | `errors`             | `httpStatus` | `cause`                               |
 |---------------------------------------------------|--------------------------------------------------------------------------------|----------------------|--------------|---------------------------------------|
@@ -200,16 +204,8 @@ Ved GraphQL-feil svarer Saf med HTTP 200. Klienten utleder da `httpStatus` fra `
 | Ukjent eller mangler | `null`       |
 
 Har svaret flere feil, gjelder rekkefølgen i tabellen, slik at `forbidden` alltid vinner. Ved HTTP-feil er
-`httpStatus` den faktiske statusen, som kan komme fra Saf eller tokenendepunktet. Den utledede statusen gir ikke nye
-forsøk. Vil du se de faktiske kodene, sjekk `extensions.code`:
-
-```kotlin
-catch(feil: SafException) {
-    if (feil.errors.any { it.extensions?.code == "not_found" }) {
-        // dataene finnes ikke
-    }
-}
-```
+`httpStatus` den faktiske statusen, som kan komme fra Saf eller tokenendepunktet. Utledet status utløser ikke retry. Konsumentene kan bruke `httpStatus` til å håndtere for eksempel 403 og 404.
+Kode som leste `SafException.errors`, må oppdateres og kompileres på nytt.
 
 `SafFeil` inneholder `message`, `locations`, `path` og `extensions` med `code`, `details` og `classification`. Ukjente
 felt ignoreres. `extensions` og `code` kan mangle. Klienten beholder koden som tekst, også ved nye, ukjente koder. Ved
