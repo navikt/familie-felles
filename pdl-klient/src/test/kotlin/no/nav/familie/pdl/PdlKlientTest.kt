@@ -27,6 +27,7 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
+import tools.jackson.core.JacksonException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.io.IOException
@@ -897,6 +898,19 @@ class PdlKlientTest {
 
         assertThat(fangetSomKlientException.httpStatus).isNull()
         assertThat(fangetSomKlientException.feiltype).isEqualTo(Feiltype.TRANSPORT)
+    }
+
+    @Test
+    fun `rå JacksonException fra interceptor klassifiseres som transportfeil`() {
+        val jacksonFeil = assertThrows<JacksonException> { jacksonObjectMapper().readValue<String>("{") }
+        val restClient = RestClient.builder().requestInterceptor { _, _, _ -> throw jacksonFeil }.build()
+        val klientMedJacksonfeil = PdlMaskinKlient(URI.create(PDL_URL), restClient, behandlingsnummer = BEHANDLINGSNUMMER)
+
+        val feil = assertThrows<KlientException> { klientMedJacksonfeil.hent<String>(GRAPHQL, emptyMap()) }
+
+        assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
+        assertThat(feil.cause).isSameAs(jacksonFeil)
+        assertThat(feil.httpStatus).isNull()
     }
 
     @Test

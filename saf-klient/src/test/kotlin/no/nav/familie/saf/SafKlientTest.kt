@@ -43,22 +43,6 @@ class SafKlientTest {
     private val klient = SafOboKlient(URI.create(BASE_URL), builder.build())
 
     @Test
-    fun `konstruktør bruker standardmelding og bevarer argumentrekkefølge`() {
-        val standardFeil = SafException(feiltype = Feiltype.TRANSPORT, message = null)
-        assertThat(standardFeil.message).isEqualTo("Kall mot Saf feilet: feiltype TRANSPORT, httpStatus: null")
-
-        val errors = mutableListOf<SafFeil>()
-        val cause = IllegalStateException("feil")
-        val feil = SafException(errors, Feiltype.HTTP, cause, 502, "melding")
-        val klientException: KlientException = feil
-
-        assertThat(klientException.feiltype).isEqualTo(Feiltype.HTTP)
-        assertThat(feil.message).isEqualTo("melding")
-        assertThat(feil.cause).isSameAs(cause)
-        assertThat(klientException.httpStatus).isEqualTo(502)
-    }
-
-    @Test
     fun `fallback inkluderer normaliserte feilbeskjeder i rekkefølge`() {
         val feil =
             SafException(

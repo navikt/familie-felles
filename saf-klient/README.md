@@ -179,7 +179,8 @@ må vurdere minnebruk ved store dokumenter og mange samtidige kall. Klienten har
 
 ## Feil
 
-Feil fra kallet mot Saf kastes som `SafException`.
+Feil fra kallet mot Saf kastes som `SafException`. Alle klientunntak arver `feiltype` fra `KlientException`.
+Importer `Feiltype` fra `no.nav.familie.felles.klient`.
 
 `SafException` bruker argumentrekkefølgen `errors`, `feiltype`, `cause`, `httpStatus`, `message`. `feiltype` har ingen standardverdi.
 Når `message` er null, bygger klassen fallback-meldingen fra `feiltype`, `httpStatus` og meldingene i `errors`.
@@ -205,8 +206,15 @@ Ved GraphQL-feil svarer Saf med HTTP 200. Klienten utleder da `httpStatus` fra `
 | Ukjent eller mangler | `null`       |
 
 Har svaret flere feil, gjelder rekkefølgen i tabellen, slik at `forbidden` alltid vinner. Ved HTTP-feil er
-`httpStatus` den faktiske statusen, som kan komme fra Saf eller tokenendepunktet. Utledet status utløser ikke retry. Konsumentene kan bruke `httpStatus` til å håndtere for eksempel 403 og 404.
+`httpStatus` den faktiske statusen, som kan komme fra Saf eller tokenendepunktet. Utledet status utløser ikke retry.
+Konsumentene kan bruke `httpStatus` til å håndtere for eksempel 403 og 404.
 Kode som leste `SafException.errors`, må oppdateres og kompileres på nytt.
+GraphQL-feil får `UGYLDIG_RESPONS`, også når den utledede statusen er 403, 404 eller 500.
+`HTTP` brukes bare når kallet kaster `RestClientResponseException`.
+
+Manglende body/data, inkludert tom dokumentrespons, og gjenkjente lesefeil får også `UGYLDIG_RESPONS`.
+Saf undersøker hele årsakskjeden for lesefeil, inkludert Jackson-exceptions. Øvrige exceptions fra kallet får
+`TRANSPORT`. Eksisterende `SafException` sendes videre med uendret feiltype.
 
 `SafFeil` inneholder `message`, `locations`, `path` og `extensions` med `code`, `details` og `classification`. Ukjente
 felt ignoreres. `extensions` og `code` kan mangle. Klienten beholder koden som tekst, også ved nye, ukjente koder. Ved

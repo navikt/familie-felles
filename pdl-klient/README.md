@@ -179,7 +179,8 @@ Dette er programmeringsfeil, så de kastes ikke som `PdlException`.
 
 ## Feil
 
-Feil fra kallet mot PDL kastes som `PdlException`.
+Feil fra kallet mot PDL kastes som `PdlException`. Alle klientunntak arver `feiltype` fra `KlientException`.
+Importer `Feiltype` fra `no.nav.familie.felles.klient`.
 
 `PdlException` bruker argumentrekkefølgen `errors`, `feiltype`, `httpStatus`, `cause`, `message`. `feiltype` har ingen standardverdi.
 Når `message` er null, bygger klassen fallback-meldingen fra `feiltype`, `httpStatus` og meldingene i `errors`.
@@ -192,7 +193,11 @@ En eksplisitt melding beholdes uendret, også tom streng.
 | HTTP 4xx eller 5xx | `HTTP` | Faktisk statuskode | Springs `RestClientResponseException` |
 | Svaret kan ikke leses som typen du ber om | `UGYLDIG_RESPONS` | `null` | `null` |
 | Svaret mangler body eller `data` | `UGYLDIG_RESPONS` | `null` | `null` |
-| Nettverks- eller tokenfeil uten HTTP-status | `TRANSPORT` | `null` | Den opprinnelige feilen |
+| Nettverks-, token- eller manglende brukertoken-feil uten HTTP-status | `TRANSPORT` | `null` | Den opprinnelige feilen |
+
+`HTTP` betyr at kallet kastet `RestClientResponseException`. `UGYLDIG_RESPONS` brukes ved GraphQL `errors`,
+også med delvise data, manglende body/data og feil som klienten gjenkjenner som lesefeil. Øvrige exceptions fra
+kallet får `TRANSPORT`.
 
 Ved GraphQL-feil utleder klienten `httpStatus` fra `errors[*].extensions.code`:
 
@@ -210,14 +215,21 @@ klientens prioritering, ikke en prioritet angitt i PDL-dokumentasjonen. Klienten
 `forbidden` gir `httpStatus=null`.
 
 Ved GraphQL-feil er `feiltype` fortsatt `UGYLDIG_RESPONS`, også når svaret inneholder delvise data.
-Statusen er utledet og er ikke den faktiske HTTP-statusen. Konsumenten kan bruke verdien til feilhåndtering, men ikke som bevis på autentisering eller tilgang.
-Skill på `feiltype` hvis håndteringen avhenger av om statusen kommer fra HTTP-responsen eller GraphQL-feilene.
+Statusen er utledet og er ikke den faktiske HTTP-statusen. Konsumenten kan bruke verdien til feilhåndtering,
+men ikke som bevis på autentisering eller tilgang. Skill på `feiltype` hvis håndteringen avhenger av om statusen
+kommer fra HTTP-responsen eller GraphQL-feilene.
 
 Utledet status utløser ikke retry i klienten. Konsumenter med egen retry må ta hensyn til forskjellen mellom
-utledet og faktisk status før de gjentar kall. Faktiske HTTP-feil beholder responsens status, også hvis feilbodyen inneholder en kjent GraphQL-kode.
+utledet og faktisk status før de gjentar kall. Faktiske HTTP-feil beholder responsens status, også hvis feilbodyen
+inneholder en kjent GraphQL-kode.
 
 `PdlException.feilmelding` er fjernet.
 Konsumenter som brukte `feilmelding` eller `errors`, må oppdateres og kompileres på nytt.
+
+Klienten gjenkjenner ukjent innholdstype og `RestClientException` med `HttpMessageConversionException` som direkte årsak
+som lesefeil. En rå Jackson-exception fra for eksempel en interceptor følger derimot transportgrenen.
+
+Ved GraphQL-feil sendes hele feillisten inn til konstruktøren.
 
 `PdlFeil` inneholder `message`, `locations`, `path` og `extensions` med `code`, `details` og `classification`. Ukjente
 felt ignoreres.
@@ -225,7 +237,7 @@ felt ignoreres.
 Klienten bruker fallback-meldingen ved GraphQL-feil, HTTP-feil og manglende body eller data. Eksempel:
 
 ```text
-Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Første feil; Andre feil
+Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=: Fant ikke person
 ```
 
 Bare `errors[*].message` tas med, i samme rekkefølge som i svaret. Kontrolltegn (Unicode-kategori `Cc`)

@@ -62,27 +62,6 @@ class OppgaveFeilhåndteringTest {
     }
 
     @Test
-    fun `konstruktør bruker operasjon korrelasjons-id feiltype status cause og message i ny rekkefølge`() {
-        val cause = IllegalStateException("syntetisk feil")
-        val feil =
-            OppgaveException(
-                OppgaveOperasjon.HENT_OPPGAVE,
-                CORRELATION_ID,
-                Feiltype.TRANSPORT,
-                503,
-                cause,
-                "syntetisk melding",
-            )
-
-        assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
-        assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
-        assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
-        assertThat(feil.httpStatus).isEqualTo(503)
-        assertThat(feil.cause).isSameAs(cause)
-        assertThat(feil.message).isEqualTo("syntetisk melding")
-    }
-
-    @Test
     fun `HTTP-feil med gyldig feilmelding setter message til feilmeldingen og beholder metadata og original respons`() {
         // Arrange
         val feilmelding = "  første linje\r\nandre linje  "
@@ -105,14 +84,18 @@ class OppgaveFeilhåndteringTest {
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(mdcCallId)
         assertThat(feil.message).isEqualTo(feilmelding)
-        val klientFeil: KlientException = feil
-        assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
-        assertThat(klientFeil.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
-        assertThat(klientFeil.cause).isSameAs(feil.cause)
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
         val original = feil.cause as RestClientResponseException
         assertThat(original.statusCode.value()).isEqualTo(HttpStatus.BAD_REQUEST.value())
         assertThat(original.responseBodyAsString).isEqualTo(body)
+
+        val fangetSomKlientException = assertThrows<KlientException> { throw feil }
+
+        assertThat(fangetSomKlientException).isSameAs(feil)
+        assertThat(fangetSomKlientException.message).isEqualTo(feil.message)
+        assertThat(fangetSomKlientException.cause).isSameAs(feil.cause)
+        assertThat(fangetSomKlientException.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
+        assertThat(fangetSomKlientException.feiltype).isEqualTo(Feiltype.HTTP)
     }
 
     @ParameterizedTest

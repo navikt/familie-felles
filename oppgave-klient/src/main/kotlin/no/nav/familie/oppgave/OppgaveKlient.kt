@@ -1,6 +1,7 @@
 package no.nav.familie.oppgave
 
 import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.Feiltype.UGYLDIG_RESPONS
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.log.mdc.MDCConstants
@@ -120,9 +121,8 @@ sealed class OppgaveKlient(
             onSuccess = { respons ->
                 respons ?: throw OppgaveException(
                     operasjon = operasjon,
+                    feiltype = UGYLDIG_RESPONS,
                     korrelasjonsId = valgtKorrelasjonsId,
-                    feiltype = Feiltype.UGYLDIG_RESPONS,
-                    httpStatus = null,
                 )
             },
             onFailure = { feil -> håndterThrowable(feil, operasjon, valgtKorrelasjonsId) },
@@ -138,20 +138,19 @@ sealed class OppgaveKlient(
             is RestClientResponseException -> {
                 OppgaveException(
                     operasjon = operasjon,
-                    korrelasjonsId = korrelasjonsId,
                     feiltype = Feiltype.HTTP,
-                    httpStatus = feil.statusCode.value(),
-                    cause = feil,
+                    korrelasjonsId = korrelasjonsId,
                     message = lesFeilmelding(feil),
+                    cause = feil,
+                    httpStatus = feil.statusCode.value(),
                 )
             }
 
             is UnknownContentTypeException -> {
                 OppgaveException(
                     operasjon = operasjon,
+                    feiltype = UGYLDIG_RESPONS,
                     korrelasjonsId = korrelasjonsId,
-                    feiltype = Feiltype.UGYLDIG_RESPONS,
-                    httpStatus = null,
                     cause = feil,
                 )
             }
@@ -159,9 +158,8 @@ sealed class OppgaveKlient(
             is RestClientException if feil.cause is HttpMessageConversionException -> {
                 OppgaveException(
                     operasjon = operasjon,
+                    feiltype = UGYLDIG_RESPONS,
                     korrelasjonsId = korrelasjonsId,
-                    feiltype = Feiltype.UGYLDIG_RESPONS,
-                    httpStatus = null,
                     cause = feil,
                 )
             }
@@ -170,9 +168,8 @@ sealed class OppgaveKlient(
                 if (feil is InterruptedException) Thread.currentThread().interrupt()
                 OppgaveException(
                     operasjon = operasjon,
-                    korrelasjonsId = korrelasjonsId,
                     feiltype = Feiltype.TRANSPORT,
-                    httpStatus = null,
+                    korrelasjonsId = korrelasjonsId,
                     cause = feil,
                 )
             }
