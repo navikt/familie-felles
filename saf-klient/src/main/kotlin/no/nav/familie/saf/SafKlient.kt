@@ -1,7 +1,7 @@
 package no.nav.familie.saf
 
-import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.felles.klient.retry.RetryKlient
+import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType.ALL
 import org.springframework.http.MediaType.APPLICATION_JSON

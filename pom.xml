@@ -45,6 +45,7 @@
         <module>klient-felles</module>
         <module>pdl-klient</module>
         <module>oppgave-klient</module>
+        <module>oppdrag-klient</module>
         <module>unleash</module>
         <module>metrikker</module>
         <module>token-klient</module>
@@ -210,6 +211,11 @@
             <dependency>
                 <groupId>${project.groupId}</groupId>
                 <artifactId>oppgave-klient</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>oppdrag-klient</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
