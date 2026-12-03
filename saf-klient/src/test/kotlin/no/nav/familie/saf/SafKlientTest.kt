@@ -1,5 +1,7 @@
 package no.nav.familie.saf
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
@@ -222,6 +224,10 @@ class SafKlientTest {
             // Assert
             assertThat(feil.httpStatus).isEqualTo(status)
             assertThat(feil.message).isEqualTo("Kall mot Saf feilet med HTTP-status $status")
+            val klientFeil: KlientException = feil
+            assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
+            assertThat(klientFeil.httpStatus).isEqualTo(status)
+            assertThat(klientFeil.cause).isSameAs(feil.cause)
             assertThat(feil.message).doesNotContain(body)
             assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
             assertThat((feil.cause as RestClientResponseException).responseBodyAsString).isEqualTo(body)
@@ -458,6 +464,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil).hasMessage("Svar fra Saf mangler body")
+            assertThat((feil as KlientException).feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         }
 
         @Test

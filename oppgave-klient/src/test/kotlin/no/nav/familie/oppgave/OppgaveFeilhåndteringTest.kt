@@ -1,6 +1,7 @@
 package no.nav.familie.oppgave
 
 import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppgave.modell.OpprettOppgaveRequest
 import no.nav.familie.oppgave.modell.PatchOppgaveRequest
@@ -83,6 +84,10 @@ class OppgaveFeilhåndteringTest {
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(mdcCallId)
         assertThat(feil.message).isEqualTo(feilmelding)
+        val klientFeil: KlientException = feil
+        assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
+        assertThat(klientFeil.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
+        assertThat(klientFeil.cause).isSameAs(feil.cause)
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
         val original = feil.cause as RestClientResponseException
         assertThat(original.statusCode.value()).isEqualTo(HttpStatus.BAD_REQUEST.value())

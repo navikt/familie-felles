@@ -1,5 +1,6 @@
 package no.nav.familie.pdl
 
+import no.nav.familie.felles.klient.Feiltype
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.springframework.core.ParameterizedTypeReference
@@ -78,9 +79,9 @@ sealed class PdlKlient(
 
     private fun <T> pakkUtData(respons: PdlRespons<T>?): T =
         when {
-            respons == null -> throw PdlException("Svar fra PDL mangler body")
-            respons.errors.isNotEmpty() -> throw PdlException("Svar fra PDL inneholder feil", respons.errors)
-            respons.data == null -> throw PdlException("Svar fra PDL mangler data")
+            respons == null -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL mangler body")
+            respons.errors.isNotEmpty() -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL inneholder feil", respons.errors)
+            respons.data == null -> throw PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL mangler data")
             else -> respons.data
         }
 
@@ -88,6 +89,7 @@ sealed class PdlKlient(
         throw when (feil) {
             is RestClientResponseException -> {
                 PdlException(
+                    feiltype = Feiltype.HTTP,
                     message = "Kall mot PDL feilet med HTTP-status ${feil.statusCode.value()}",
                     httpStatus = feil.statusCode.value(),
                     cause = feil,
@@ -103,7 +105,7 @@ sealed class PdlKlient(
             }
 
             is Exception -> {
-                PdlException(cause = feil)
+                PdlException(feiltype = Feiltype.TRANSPORT, cause = feil)
             }
 
             // Error pakkes bevisst ikke inn, men kastes videre uendret.
@@ -121,7 +123,7 @@ sealed class PdlKlient(
                         .joinToString(".") { it.propertyName ?: "[${it.index}]" }
                         .takeIf(String::isNotEmpty)
                 }.toList()
-        return PdlException("Svar fra PDL kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
+        return PdlException(Feiltype.UGYLDIG_RESPONS, "Svar fra PDL kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
     }
 }
 

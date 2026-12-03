@@ -1,6 +1,7 @@
 package no.nav.familie.oppgave
 
 import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 
 enum class OppgaveOperasjon {
     FINN_OPPGAVER,
@@ -15,15 +16,17 @@ enum class OppgaveOperasjon {
  */
 class OppgaveException(
     val operasjon: OppgaveOperasjon,
-    val feiltype: Feiltype,
-    val httpStatus: Int?,
+    feiltype: Feiltype,
+    httpStatus: Int?,
     val korrelasjonsId: String,
     message: String? = null,
     cause: Throwable? = null,
-) : RuntimeException(
-        message ?: (
+) : KlientException(
+        feiltype = feiltype,
+        httpStatus = httpStatus,
+        cause = cause,
+        message = message ?: (
             "Oppgave-kall feilet: operasjon=$operasjon, feiltype=$feiltype, " +
                 "httpStatus=$httpStatus, korrelasjonsId=$korrelasjonsId"
         ),
-        cause,
     )

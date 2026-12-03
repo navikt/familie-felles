@@ -1,5 +1,7 @@
 package no.nav.familie.pdl
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -265,6 +267,7 @@ class PdlKlientTest {
         // Assert
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(feil.message).isEqualTo("Svar fra PDL inneholder feil")
+        assertThat((feil as KlientException).feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.feilmelding).contains("Svar fra PDL inneholder feil", forventetMelding)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.cause).isNull()
@@ -623,6 +626,10 @@ class PdlKlientTest {
 
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(feil.message).isEqualTo("Kall mot PDL feilet med HTTP-status $status")
+        val klientFeil: KlientException = feil
+        assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
+        assertThat(klientFeil.httpStatus).isEqualTo(status)
+        assertThat(klientFeil.cause).isSameAs(feil.cause)
         assertThat(feil.httpStatus).isEqualTo(status)
         assertThat(feil.errors).isEmpty()
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
@@ -671,6 +678,7 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).startsWith("Svar fra PDL kunne ikke leses")
+        assertThat((feil as KlientException).feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.cause).isNull()
         arrayOf(body, "svar", "ikke-en-liste")
@@ -781,6 +789,7 @@ class PdlKlientTest {
 
         // Assert
         assertThat(feil.message).isEqualTo("Kall mot PDL feilet")
+        assertThat((feil as KlientException).feiltype).isEqualTo(Feiltype.TRANSPORT)
         assertThat(feil.cause).isSameAs(originalFeil)
     }
 
@@ -803,11 +812,11 @@ class PdlKlientTest {
         val originalFeil = IllegalStateException("cause")
 
         // Act
-        val standard = PdlException()
-        val feil = PdlException(melding, httpStatus = 403)
-        val kopi = PdlException(errors = mutableErrors)
+        val standard = PdlException(Feiltype.TRANSPORT)
+        val feil = PdlException(Feiltype.HTTP, message = melding, httpStatus = 403)
+        val kopi = PdlException(Feiltype.TRANSPORT, errors = mutableErrors)
         mutableErrors.clear()
-        val medCause = PdlException("melding", mutableErrors, 500, originalFeil)
+        val medCause = PdlException(Feiltype.HTTP, "melding", mutableErrors, 500, originalFeil)
 
         // Assert
         assertThat(standard.message).isEqualTo("Kall mot PDL feilet")
