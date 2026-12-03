@@ -11,8 +11,7 @@ import org.springframework.web.client.RestClient
 import java.net.URI
 
 /**
- * Iverksetting og status for oppdrag i familie-oppdrag-backend. Injiser en konkret variant:
- * [OppdragOboKlient], [OppdragHybridKlient] eller [OppdragMaskinKlient].
+ * Iverksetting og status for oppdrag i familie-oppdrag-backend. Injiser [OppdragHybridKlient].
  */
 sealed class OppdragKlient(
     url: URI,
@@ -65,21 +64,7 @@ sealed class OppdragKlient(
     }
 }
 
-class OppdragOboKlient(
-    url: URI,
-    restClient: RestClient,
-    fagsystem: String,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : OppdragKlient(url, restClient, fagsystem, retry)
-
 class OppdragHybridKlient(
-    url: URI,
-    restClient: RestClient,
-    fagsystem: String,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : OppdragKlient(url, restClient, fagsystem, retry)
-
-class OppdragMaskinKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,

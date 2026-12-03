@@ -5,14 +5,8 @@ import no.nav.familie.felles.klient.KlientTokenProvider
 import no.nav.familie.felles.tokenklient.entraid.EntraIDRestClientFactory
 import no.nav.familie.oppdragklient.AvstemmingMaskinKlient
 import no.nav.familie.oppdragklient.OppdragHybridKlient
-import no.nav.familie.oppdragklient.OppdragMaskinKlient
-import no.nav.familie.oppdragklient.OppdragOboKlient
 import no.nav.familie.oppdragklient.SimuleringHybridKlient
-import no.nav.familie.oppdragklient.SimuleringMaskinKlient
-import no.nav.familie.oppdragklient.SimuleringOboKlient
 import no.nav.familie.oppdragklient.samhandler.SamhandlerHybridKlient
-import no.nav.familie.oppdragklient.samhandler.SamhandlerMaskinKlient
-import no.nav.familie.oppdragklient.samhandler.SamhandlerOboKlient
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -42,26 +36,9 @@ class OppdragKlientAutoConfiguration(
 ) {
     @Bean
     @ConditionalOnBean(KlientTokenProvider::class)
-    @ConditionalOnMissingBean(OppdragOboKlient::class)
-    fun oppdragOboKlient(klientTokenProvider: KlientTokenProvider): OppdragOboKlient =
-        OppdragOboKlient(url(), obo(klientTokenProvider, properties.readTimeout), fagsystem(), properties.retry)
-
-    @Bean
-    @ConditionalOnBean(KlientTokenProvider::class)
     @ConditionalOnMissingBean(OppdragHybridKlient::class)
     fun oppdragHybridKlient(klientTokenProvider: KlientTokenProvider): OppdragHybridKlient =
         OppdragHybridKlient(url(), hybrid(klientTokenProvider, properties.readTimeout), fagsystem(), properties.retry)
-
-    @Bean
-    @ConditionalOnMissingBean(OppdragMaskinKlient::class)
-    fun oppdragMaskinKlient(): OppdragMaskinKlient =
-        OppdragMaskinKlient(url(), maskin(properties.readTimeout), fagsystem(), properties.retry)
-
-    @Bean
-    @ConditionalOnBean(KlientTokenProvider::class)
-    @ConditionalOnMissingBean(SimuleringOboKlient::class)
-    fun simuleringOboKlient(klientTokenProvider: KlientTokenProvider): SimuleringOboKlient =
-        SimuleringOboKlient(url(), obo(klientTokenProvider, properties.simuleringReadTimeout), fagsystem(), properties.retry)
 
     @Bean
     @ConditionalOnBean(KlientTokenProvider::class)
@@ -70,42 +47,15 @@ class OppdragKlientAutoConfiguration(
         SimuleringHybridKlient(url(), hybrid(klientTokenProvider, properties.simuleringReadTimeout), fagsystem(), properties.retry)
 
     @Bean
-    @ConditionalOnMissingBean(SimuleringMaskinKlient::class)
-    fun simuleringMaskinKlient(): SimuleringMaskinKlient =
-        SimuleringMaskinKlient(url(), maskin(properties.simuleringReadTimeout), fagsystem(), properties.retry)
-
-    @Bean
     @ConditionalOnMissingBean(AvstemmingMaskinKlient::class)
     fun avstemmingMaskinKlient(): AvstemmingMaskinKlient =
         AvstemmingMaskinKlient(url(), maskin(properties.avstemmingReadTimeout), fagsystem())
 
     @Bean
     @ConditionalOnBean(KlientTokenProvider::class)
-    @ConditionalOnMissingBean(SamhandlerOboKlient::class)
-    fun samhandlerOboKlient(klientTokenProvider: KlientTokenProvider): SamhandlerOboKlient =
-        SamhandlerOboKlient(url(), obo(klientTokenProvider, properties.readTimeout), properties.retry)
-
-    @Bean
-    @ConditionalOnBean(KlientTokenProvider::class)
     @ConditionalOnMissingBean(SamhandlerHybridKlient::class)
     fun samhandlerHybridKlient(klientTokenProvider: KlientTokenProvider): SamhandlerHybridKlient =
         SamhandlerHybridKlient(url(), hybrid(klientTokenProvider, properties.readTimeout), properties.retry)
-
-    @Bean
-    @ConditionalOnMissingBean(SamhandlerMaskinKlient::class)
-    fun samhandlerMaskinKlient(): SamhandlerMaskinKlient = SamhandlerMaskinKlient(url(), maskin(properties.readTimeout), properties.retry)
-
-    private fun obo(
-        klientTokenProvider: KlientTokenProvider,
-        readTimeout: Duration,
-    ): RestClient =
-        konfigurerRestClient(
-            entraIDRestClientFactory.lagOboRestKlient(scope()) {
-                klientTokenProvider.hentToken()?.takeIf(String::isNotBlank)
-                    ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot familie-oppdrag-backend")
-            },
-            readTimeout,
-        )
 
     private fun hybrid(
         klientTokenProvider: KlientTokenProvider,

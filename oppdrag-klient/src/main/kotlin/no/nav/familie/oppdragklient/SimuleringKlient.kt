@@ -10,8 +10,7 @@ import org.springframework.web.client.RestClient
 import java.net.URI
 
 /**
- * Simulering av utbetalingsoppdrag. Injiser en konkret variant:
- * [SimuleringOboKlient], [SimuleringHybridKlient] eller [SimuleringMaskinKlient].
+ * Simulering av utbetalingsoppdrag. Injiser [SimuleringHybridKlient].
  */
 sealed class SimuleringKlient(
     url: URI,
@@ -33,21 +32,7 @@ sealed class SimuleringKlient(
     }
 }
 
-class SimuleringOboKlient(
-    url: URI,
-    restClient: RestClient,
-    fagsystem: String,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : SimuleringKlient(url, restClient, fagsystem, retry)
-
 class SimuleringHybridKlient(
-    url: URI,
-    restClient: RestClient,
-    fagsystem: String,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : SimuleringKlient(url, restClient, fagsystem, retry)
-
-class SimuleringMaskinKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,

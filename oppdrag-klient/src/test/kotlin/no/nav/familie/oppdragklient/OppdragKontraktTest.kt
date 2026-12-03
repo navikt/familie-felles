@@ -6,7 +6,7 @@ import no.nav.familie.kontrakter.felles.oppdrag.PerioderForBehandling
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsoppdrag
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsperiode
 import no.nav.familie.kontrakter.felles.tss.SøkSamhandlerInfoRequest
-import no.nav.familie.oppdragklient.samhandler.SamhandlerMaskinKlient
+import no.nav.familie.oppdragklient.samhandler.SamhandlerHybridKlient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -32,10 +32,10 @@ import java.util.UUID
 
 class OppdragKontraktTest {
     private lateinit var server: MockRestServiceServer
-    private lateinit var oppdragKlient: OppdragMaskinKlient
-    private lateinit var simuleringKlient: SimuleringMaskinKlient
+    private lateinit var oppdragKlient: OppdragHybridKlient
+    private lateinit var simuleringKlient: SimuleringHybridKlient
     private lateinit var avstemmingKlient: AvstemmingMaskinKlient
-    private lateinit var samhandlerKlient: SamhandlerMaskinKlient
+    private lateinit var samhandlerKlient: SamhandlerHybridKlient
 
     @BeforeEach
     fun setUp() {
@@ -43,10 +43,10 @@ class OppdragKontraktTest {
         server = MockRestServiceServer.bindTo(builder).build()
         val restClient = builder.build()
         val url = URI.create(BASE_URL)
-        oppdragKlient = OppdragMaskinKlient(url, restClient, FAGSYSTEM)
-        simuleringKlient = SimuleringMaskinKlient(url, restClient, FAGSYSTEM)
+        oppdragKlient = OppdragHybridKlient(url, restClient, FAGSYSTEM)
+        simuleringKlient = SimuleringHybridKlient(url, restClient, FAGSYSTEM)
         avstemmingKlient = AvstemmingMaskinKlient(url, restClient, FAGSYSTEM)
-        samhandlerKlient = SamhandlerMaskinKlient(url, restClient)
+        samhandlerKlient = SamhandlerHybridKlient(url, restClient)
     }
 
     @AfterEach

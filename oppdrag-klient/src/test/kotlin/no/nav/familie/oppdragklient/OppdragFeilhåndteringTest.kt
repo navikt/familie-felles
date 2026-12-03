@@ -28,22 +28,22 @@ import java.time.LocalDateTime
 
 class OppdragFeilhåndteringTest {
     private lateinit var server: MockRestServiceServer
-    private lateinit var klient: OppdragMaskinKlient
-    private lateinit var simuleringKlient: SimuleringMaskinKlient
+    private lateinit var klient: OppdragHybridKlient
+    private lateinit var simuleringKlient: SimuleringHybridKlient
 
     @BeforeEach
     fun setUp() {
         val builder = RestClient.builder()
         server = MockRestServiceServer.bindTo(builder).build()
         klient =
-            OppdragMaskinKlient(
+            OppdragHybridKlient(
                 URI.create(BASE_URL),
                 builder.build(),
                 FAGSYSTEM,
                 RetryKlientProperties(delay = Duration.ofMillis(1)),
             )
         simuleringKlient =
-            SimuleringMaskinKlient(
+            SimuleringHybridKlient(
                 URI.create(BASE_URL),
                 builder.build(),
                 FAGSYSTEM,
@@ -199,7 +199,7 @@ class OppdragFeilhåndteringTest {
             val builder = RestClient.builder()
             server = MockRestServiceServer.bindTo(builder).build()
             val klientUtenRetry =
-                SimuleringMaskinKlient(URI.create(BASE_URL), builder.build(), FAGSYSTEM, RetryKlientProperties(enabled = false))
+                SimuleringHybridKlient(URI.create(BASE_URL), builder.build(), FAGSYSTEM, RetryKlientProperties(enabled = false))
             server
                 .expect(once(), requestTo("$BASE_URL/api/simulering/v1"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))

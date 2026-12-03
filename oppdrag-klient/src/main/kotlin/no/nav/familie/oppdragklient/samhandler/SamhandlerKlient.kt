@@ -13,8 +13,7 @@ import java.net.URI
 
 /**
  * Oppslag i samhandlerregisteret (TSS) via familie-oppdrag-backend. Alle kall er lesekall og gjentas ved
- * HTTP 502, 503 og 504. Injiser en konkret variant:
- * [SamhandlerOboKlient], [SamhandlerHybridKlient] eller [SamhandlerMaskinKlient].
+ * HTTP 502, 503 og 504. Injiser [SamhandlerHybridKlient].
  */
 sealed class SamhandlerKlient(
     url: URI,
@@ -63,19 +62,7 @@ sealed class SamhandlerKlient(
     }
 }
 
-class SamhandlerOboKlient(
-    url: URI,
-    restClient: RestClient,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : SamhandlerKlient(url, restClient, retry)
-
 class SamhandlerHybridKlient(
-    url: URI,
-    restClient: RestClient,
-    retry: RetryKlientProperties = RetryKlientProperties(),
-) : SamhandlerKlient(url, restClient, retry)
-
-class SamhandlerMaskinKlient(
     url: URI,
     restClient: RestClient,
     retry: RetryKlientProperties = RetryKlientProperties(),

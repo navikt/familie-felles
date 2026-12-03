@@ -52,7 +52,9 @@ familie-oppdrag-backend må kjenne fagsystemet og gi konsumentappen tilgang til 
 
 ## Klientvarianter
 
-Hver klient er en forseglet basisklasse med konkrete varianter for tokenflyt. Ingen variant er `@Primary`. Injiser den konkrete typen, uten `@Qualifier`:
+Avstemming finnes bare som M2M-klient. Oppdrag, simulering og samhandler finnes bare som hybridklienter. Vi kan legge til egne OBO- eller M2M-varianter for disse klientene ved behov.
+
+Hver klient er en forseglet basisklasse med én konkret variant for tokenflyt. Ingen variant er `@Primary`. Injiser den konkrete typen, uten `@Qualifier`:
 
 ```kotlin
 class Konsument(
@@ -61,24 +63,23 @@ class Konsument(
 )
 ```
 
-| Basistype | OBO | Hybrid | Maskin |
-|---|---|---|---|
-| `OppdragKlient` | `OppdragOboKlient` | `OppdragHybridKlient` | `OppdragMaskinKlient` |
-| `SimuleringKlient` | `SimuleringOboKlient` | `SimuleringHybridKlient` | `SimuleringMaskinKlient` |
-| `AvstemmingKlient` | – | – | `AvstemmingMaskinKlient` |
-| `SamhandlerKlient` | `SamhandlerOboKlient` | `SamhandlerHybridKlient` | `SamhandlerMaskinKlient` |
+| Basistype | Konkret variant | Tokenflyt |
+|---|---|---|
+| `OppdragKlient` | `OppdragHybridKlient` | Hybrid |
+| `SimuleringKlient` | `SimuleringHybridKlient` | Hybrid |
+| `AvstemmingKlient` | `AvstemmingMaskinKlient` | M2M |
+| `SamhandlerKlient` | `SamhandlerHybridKlient` | Hybrid |
 
 | Variant | Tokenflyt |
 |---|---|
-| Obo | Krever brukertoken og bruker OBO. Mangler token, feiler kallet. |
 | Hybrid | OBO når tokenet har `preferred_username`, ellers M2M. |
 | Maskin | Bruker alltid M2M. |
 
 Avstemming kjøres fra batchjobber og finnes derfor bare som maskinvariant.
 
-Obo- og Hybrid-variantene opprettes bare når det finnes en `KlientTokenProvider`-bean. Den skal levere token fra en allerede validert Entra ID-kontekst.
+Hybridklientene opprettes bare når det finnes en `KlientTokenProvider`-bean. Den skal levere token fra en allerede validert Entra ID-kontekst. Uten en slik bean opprettes bare avstemmingsklienten.
 
-**Hybrid gir systemtilgang når token mangler, ikke kan parses som JWT eller mangler `preferred_username`.** Konsumenten må selv autorisere disse kallene. Velg Obo når handlingen alltid skal utføres på vegne av en saksbehandler.
+**Hybrid gir systemtilgang når token mangler, ikke kan parses som JWT eller mangler `preferred_username`.** Konsumenten må selv autorisere disse kallene. Handlinger som alltid skal utføres på vegne av en saksbehandler, krever at konsumenten sikrer brukerkonteksten før kallet.
 
 Egne beans av en konkret type erstatter bare den varianten. Hele autokonfigurasjonen kan slås av med `familie.felles.klient.oppdrag.enabled=false`.
 
@@ -155,7 +156,7 @@ mvn -pl oppdrag-klient -am verify
 | `OppdragKontraktTest` | HTTP-metode, sti, query-parametere, JSON-body og utpakking av `Ressurs` for alle endepunktene, og validering av fagsystem og identer før kall. |
 | `OppdragFeilhåndteringTest` | Feiltyper, backendmelding og retry for status og simulering, men ikke iverksetting. |
 | `OppdragBackendKallTest` | URI-bygging med koding og query-parametere, JSON-headere, ukjent content-type og ugyldig JSON, standardmelding når `melding` mangler, interrupt-flagget og at `Error` ikke pakkes inn. |
-| `OppdragKlientAutoConfigurationTest` | Beanvalg med og uten `KlientTokenProvider`, scope til tokenfabrikken, egne overstyringer, påkrevd fagsystem og avvisning av tomt OBO-token. |
+| `OppdragKlientAutoConfigurationTest` | Beanvalg med og uten `KlientTokenProvider`, scope til tokenfabrikken, egne overstyringer og påkrevd fagsystem. |
 | `OppdragKlientPropertiesTest` | Standardverdier, overstyringer og manglende konfigurasjon. |
 
 Testene mocker HTTP-transporten og tokenfabrikken. Tilgang i familie-oppdrag-backend, Nais-policyer og ekte tokenflyt må verifiseres i PREPROD med syntetiske testdata.
