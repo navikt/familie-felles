@@ -153,7 +153,7 @@ linje bli slått sammen, eller en `#`-kommentar kommentere ut resten av spørrin
 
 **La DTO-ene følge nullbarheten i PDL-skjemaet.** Felt som PDL kan sende som `null`, må være nullable i DTO-en. Ved for
 eksempel `not_found` svarer PDL med `{"person": null}` sammen med feilen. Er `person` påkrevd i DTO-en, feiler
-lesingen av svaret. Da får du `Svar fra PDL kunne ikke leses: [data.person]` i stedet for feilkoden fra PDL.
+lesingen av svaret. Da får du `Kall mot PDL feilet: Svar kunne ikke leses: [data.person]` i stedet for feilkoden fra PDL.
 
 Klienten validerer ikke enkeltfelt i `data`. Appen avgjør selv om for eksempel `person` eller navn kan mangle.
 
@@ -181,22 +181,38 @@ Dette er programmeringsfeil, så de kastes ikke som `PdlException`.
 Feil fra kallet mot PDL kastes som `PdlException`.
 
 `PdlException` bruker argumentrekkefølgen `errors`, `feiltype`, `httpStatus`, `cause`, `message`. `feiltype` har ingen standardverdi.
-Når `message` er null, brukes `Kall mot PDL feilet`. En eksplisitt melding beholdes uendret, også tom streng.
-`errors` er kun en konstruktørparameter, ikke en offentlig egenskap. Kolonnen `errors` nedenfor viser hva klienten sender til konstruktøren.
+Når `message` er null, bygger klassen fallback-meldingen fra `feiltype`, `httpStatus` og meldingene i `errors`.
+En eksplisitt melding beholdes uendret, også tom streng.
+`errors` er bare en konstruktørparameter, ikke en offentlig egenskap.
 
-| Situasjon                                           | `message`                                                     | `errors`             | `httpStatus` | `cause`                               |
-|-----------------------------------------------------|---------------------------------------------------------------|----------------------|--------------|---------------------------------------|
-| Svaret har `errors`, også sammen med delvise data   | `Svar fra PDL inneholder feil`                                | Alle feilene fra PDL | `null`       | `null`                                |
-| HTTP 4xx eller 5xx                                  | `Kall mot PDL feilet med HTTP-status <status>`                | Tom                  | Statuskoden  | Springs `RestClientResponseException` |
-| Svaret kan ikke leses som typen du ber om           | `Svar fra PDL kunne ikke leses: [<sti>]`                      | Tom                  | `null`       | `null`                                |
-| Svaret mangler body eller `data`                    | `Svar fra PDL mangler body` eller `Svar fra PDL mangler data` | Tom                  | `null`       | `null`                                |
-| Nettverks-, token- eller manglende brukertoken-feil | `Kall mot PDL feilet`                                         | Tom                  | `null`       | Den opprinnelige feilen               |
+| Situasjon | `feiltype` | `httpStatus` | `cause` |
+|-----------|------------|--------------|---------|
+| Svaret har `errors`, også sammen med delvise data | `UGYLDIG_RESPONS` | `null` | `null` |
+| HTTP 4xx eller 5xx | `HTTP` | Faktisk statuskode | Springs `RestClientResponseException` |
+| Svaret kan ikke leses som typen du ber om | `UGYLDIG_RESPONS` | `null` | `null` |
+| Svaret mangler body eller `data` | `UGYLDIG_RESPONS` | `null` | `null` |
+| Nettverks- eller tokenfeil uten HTTP-status | `TRANSPORT` | `null` | Den opprinnelige feilen |
 
 Klienten utleder ikke HTTP-status fra GraphQL-feilkoder. `PdlException.feilmelding` er fjernet.
 Konsumenter som brukte `feilmelding` eller `errors`, må oppdateres og kompileres på nytt.
 
 `PdlFeil` inneholder `message`, `locations`, `path` og `extensions` med `code`, `details` og `classification`. Ukjente
 felt ignoreres.
+
+Klienten bruker fallback-meldingen ved GraphQL-feil, HTTP-feil og manglende body eller data. Eksempel:
+
+```text
+Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Første feil; Andre feil
+```
+
+Bare `errors[*].message` tas med, i samme rekkefølge som i svaret. Kontrolltegn (Unicode-kategori `Cc`)
+og linje- og avsnittsskilletegn (`U+2028` og `U+2029`) erstattes med mellomrom. Meldingene trimmes, og
+null eller blanke meldinger utelates. Ingen andre feilfelter tas med. Hvis ingen meldinger gjenstår,
+inneholder fallbacken bare prefikset med `feiltype` og `httpStatus`. Normaliseringen gjelder ikke eksplisitt
+`message` eller innholdet i `cause`.
+
+Lesefeil med kjent feltsti gir meldingen `Kall mot PDL feilet: Svar kunne ikke leses: [<sti>]`.
+Konsumenter som sammenligner meldinger med fast tekst, må oppdatere sammenligningen til det nye formatet.
 
 `PdlRespons` leser også advarsler fra `extensions.warnings` inn i `PdlAdvarsel` med `query`, `id`, `code`, `message`
 og `details`. `hent` returnerer bare `data`, så appen får ikke advarslene ennå. PDL bruker advarsler blant annet når
@@ -246,8 +262,8 @@ GraphQL-feil, deserialiseringsfeil og feil under body-lesing etter HTTP 200 gjen
 Hvert nytt forsøk går gjennom alle interceptorene på `RestClient` på nytt, også tokenhentingen. Interceptorene må
 derfor tåle å bli kjørt flere ganger. Tokenklienten beholder sin egen retry med to forsøk ved 5xx og transportfeil.
 Ved vedvarende 502, 503 eller 504 fra token-endpointet blir det derfor opptil seks tokenkall med standardoppsettet.
-Når feilen kommer fra tokenhentingen, får `PdlException` likevel meldingen «Kall mot PDL feilet med HTTP-status …»
-og token-endpointets status i `httpStatus`.
+Når HTTP-feilen kommer fra tokenhentingen, har `PdlException` fortsatt `feiltype=HTTP`.
+`httpStatus` og fallback-meldingen viser statusen fra token-endpointet.
 
 Etter siste forsøk kastes `PdlException` med samme feilkontrakt som ved ett forsøk.
 Trådavbrudd (interrupt) under ventetiden stopper nye forsøk. Klienten kaster da siste feil, og interrupt-status

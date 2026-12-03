@@ -25,8 +25,9 @@ class OppgaveException(
         feiltype = feiltype,
         httpStatus = httpStatus,
         cause = cause,
-        message = message ?: (
-            "Oppgave-kall feilet: operasjon=$operasjon, feiltype=$feiltype, " +
-                "httpStatus=$httpStatus, korrelasjonsId=$korrelasjonsId"
-        ),
+        message =
+            message ?: (
+                "Kall mot oppgave feilet: operasjon=$operasjon, feiltype=$feiltype, " +
+                    "httpStatus=$httpStatus, korrelasjonsId=$korrelasjonsId"
+            ),
     )

@@ -140,7 +140,7 @@ class OppgaveFeilhåndteringTest {
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
-        assertThat(feil).hasMessageStartingWith("Oppgave-kall feilet")
+        assertThat(feil).hasMessageStartingWith("Kall mot oppgave feilet")
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
         val original = feil.cause as RestClientResponseException
         assertThat(original.responseBodyAsString).isEqualTo(body)

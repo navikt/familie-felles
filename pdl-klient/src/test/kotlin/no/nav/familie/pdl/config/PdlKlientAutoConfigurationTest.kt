@@ -195,7 +195,7 @@ class PdlKlientAutoConfigurationTest {
 
                 assertThatThrownBy { klient.hent<String>("query { ping }", emptyMap()) }
                     .isInstanceOf(PdlException::class.java)
-                    .hasMessage("Kall mot PDL feilet")
+                    .hasMessage("Kall mot PDL feilet: feiltype=TRANSPORT, httpStatus=null")
                     .hasRootCauseMessage("Mangler brukertoken for OBO-kall mot PDL")
                 verify(exactly = 0) { entraIDClient.hentOboToken(any(), any()) }
                 verify(exactly = 0) { entraIDClient.hentMaskinTilMaskinToken(any()) }
@@ -501,7 +501,7 @@ class PdlKlientAutoConfigurationTest {
                 val klient = context.getBean<PdlMaskinKlient>()
                 assertThatThrownBy { klient.hent<String>("query { ping }", emptyMap()) }
                     .isInstanceOf(PdlException::class.java)
-                    .hasMessage("Kall mot PDL feilet")
+                    .hasMessage("Kall mot PDL feilet: feiltype=TRANSPORT, httpStatus=null")
                     .cause()
                     .isSameAs(feil)
                 verify(exactly = 1) { entraIDClient.hentMaskinTilMaskinToken("api://pdl.test.app/.default") }

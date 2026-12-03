@@ -10,8 +10,21 @@ class SafException(
     httpStatus: Int? = null,
     message: String? = null,
 ) : KlientException(
-    feiltype = feiltype,
-    httpStatus = httpStatus,
-    cause = cause,
-    message = message ?: "Kall mot Saf feilet",
-)
+        feiltype = feiltype,
+        cause = cause,
+        httpStatus = httpStatus,
+        message =
+            message ?: (
+                "Kall mot Saf feilet: feiltype $feiltype, httpStatus: $httpStatus" +
+                    errors
+                        .mapNotNull { feil ->
+                            feil.message
+                                // Matcher Unicode-kontrolltegn (Cc), linjeskilletegn (U+2028) og avsnittsskilletegn (U+2029)
+                                ?.replace(Regex("[\\p{Cc}\\u2028\\u2029]"), " ")
+                                ?.trim()
+                                ?.takeIf(String::isNotBlank)
+                        }.takeIf { it.isNotEmpty() }
+                        ?.joinToString("; ", prefix = ", errors: ")
+                        .orEmpty()
+            ),
+    )

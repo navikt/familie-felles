@@ -182,16 +182,17 @@ må vurdere minnebruk ved store dokumenter og mange samtidige kall. Klienten har
 Feil fra kallet mot Saf kastes som `SafException`.
 
 `SafException` bruker argumentrekkefølgen `errors`, `feiltype`, `cause`, `httpStatus`, `message`. `feiltype` har ingen standardverdi.
-Når `message` er null, brukes `Kall mot Saf feilet`. En eksplisitt melding beholdes uendret, også tom streng.
-`errors` er kun en konstruktørparameter, ikke en offentlig egenskap. Kolonnen `errors` nedenfor viser hva klienten sender til konstruktøren.
+Når `message` er null, bygger klassen fallback-meldingen fra `feiltype`, `httpStatus` og meldingene i `errors`.
+En eksplisitt melding beholdes uendret, også tom streng.
+`errors` er bare en konstruktørparameter, ikke en offentlig egenskap.
 
-| Situasjon                                         | `message`                                                                      | `errors`             | `httpStatus` | `cause`                               |
-|---------------------------------------------------|--------------------------------------------------------------------------------|----------------------|--------------|---------------------------------------|
-| Svaret har `errors`, også sammen med delvise data | `Svar fra Saf inneholder feil`                                                 | Alle feilene fra Saf | Utledet      | `null`                                |
-| HTTP 4xx eller 5xx                                | `Kall mot Saf feilet med HTTP-status <status>`                                 | Tom                  | Statuskoden  | Springs `RestClientResponseException` |
-| Svaret kan ikke leses som typen du ber om         | `Svar fra Saf kunne ikke leses` eller `Svar fra Saf kunne ikke leses: [<sti>]` | Tom                  | `null`       | `null`                                |
-| Svaret mangler body eller `data`                  | `Svar fra Saf mangler body` eller `Svar fra Saf mangler data`                  | Tom                  | `null`       | `null`                                |
-| Nettverks- eller tokenfeil uten HTTP-status       | `Kall mot Saf feilet`                                                          | Tom                  | `null`       | Den opprinnelige feilen               |
+| Situasjon | `feiltype` | `httpStatus` | `cause` |
+|-----------|------------|--------------|---------|
+| Svaret har `errors`, også sammen med delvise data | `UGYLDIG_RESPONS` | Utledet fra feilkode | `null` |
+| HTTP 4xx eller 5xx | `HTTP` | Faktisk statuskode | Springs `RestClientResponseException` |
+| Svaret kan ikke leses som typen du ber om | `UGYLDIG_RESPONS` | `null` | `null` |
+| Svaret mangler body eller `data` | `UGYLDIG_RESPONS` | `null` | `null` |
+| Nettverks- eller tokenfeil uten HTTP-status | `TRANSPORT` | `null` | Den opprinnelige feilen |
 
 Ved GraphQL-feil svarer Saf med HTTP 200. Klienten utleder da `httpStatus` fra `extensions.code`:
 
@@ -212,6 +213,21 @@ felt ignoreres. `extensions` og `code` kan mangle. Klienten beholder koden som t
 `errors` returnerer klienten aldri delvise data. Et nullable felt i `data`, for eksempel `journalpost: null`, tolkes
 ikke alene som `not_found`.
 
+Klienten bruker fallback-meldingen ved GraphQL-feil, HTTP-feil og manglende body eller data. Eksempel:
+
+```text
+Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: 404, errors: Første feil; Andre feil
+```
+
+Bare `errors[*].message` tas med, i samme rekkefølge som i svaret. Kontrolltegn (Unicode-kategori `Cc`)
+og linje- og avsnittsskilletegn (`U+2028` og `U+2029`) erstattes med mellomrom. Meldingene trimmes, og
+null eller blanke meldinger utelates. Ingen andre feilfelter tas med. Hvis ingen meldinger gjenstår,
+inneholder fallbacken bare prefikset med `feiltype` og `httpStatus`. Normaliseringen gjelder ikke eksplisitt
+`message` eller innholdet i `cause`.
+
+Lesefeil med kjent feltsti gir meldingen `Kall mot Saf feilet: Svar kunne ikke leses: [<sti>]`.
+Konsumenter som sammenligner meldinger med fast tekst, må oppdatere sammenligningen til det nye formatet.
+
 `<sti>` er feltstien til verdien som ikke kunne leses, for eksempel `[data.journalpost.bruker]`. Selve verdien tas ikke
 med, og den opprinnelige feilen legges ikke ved som `cause`, fordi den kan inneholde verdier fra svaret. Klienten
 undersøker hele årsakskjeden, også når lesefeilen er pakket inn i andre exceptions.
@@ -221,6 +237,10 @@ undersøker hele årsakskjeden, også når lesefeilen er pakket inn i andre exce
 Klienten logger ikke selv. Appen har ansvaret for hva som logges.
 
 - `SafFeil.message` kan inneholde verdier fra spørringen, for eksempel `journalpostId=999999999`.
+- Fallback-meldingen i `SafException` kan derfor inneholde personopplysninger, også i `toString()` og stacktrace.
+  Normaliseringen fjerner ikke personopplysninger. Ikke logg slike meldinger i vanlige logger, og ikke returner dem
+  til sluttbrukeren. Før konsumenten tar endringen i bruk, må teamet som bruker klienten, kontrollere automatisk exception-logging,
+  inkludert Retry på DEBUG-nivå, `LogFilter` og exception-handlere.
 - `cause` ved HTTP-feil inneholder svarbodyen fra Saf. Ved nettverks- og tokenfeil inneholder den den opprinnelige
   feilen. Vurder hva som skal i vanlig logg og hva som skal i secureLogs.
 - `data` og dokumentene inneholder personopplysninger. `SafRequest` og `SafRespons` viser bare klassenavnet i
