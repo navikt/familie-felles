@@ -17,8 +17,9 @@ sealed class SimuleringKlient(
     url: URI,
     restClient: RestClient,
     private val fagsystem: String,
+    retry: RetryKlientProperties,
 ) {
-    private val kall = OppdragBackendKall(url, restClient, RetryKlientProperties(enabled = false))
+    private val kall = OppdragBackendKall(url, restClient, retry)
 
     fun simuler(utbetalingsoppdrag: Utbetalingsoppdrag): DetaljertSimuleringResultat {
         validerFagsystem(utbetalingsoppdrag.fagSystem, fagsystem)
@@ -27,6 +28,7 @@ sealed class SimuleringKlient(
             kall.uri("/api/simulering/v1"),
             utbetalingsoppdrag,
             object : ParameterizedTypeReference<Ressurs<DetaljertSimuleringResultat>>() {},
+            medRetry = true,
         )
     }
 }
@@ -35,16 +37,19 @@ class SimuleringOboKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-) : SimuleringKlient(url, restClient, fagsystem)
+    retry: RetryKlientProperties = RetryKlientProperties(),
+) : SimuleringKlient(url, restClient, fagsystem, retry)
 
 class SimuleringHybridKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-) : SimuleringKlient(url, restClient, fagsystem)
+    retry: RetryKlientProperties = RetryKlientProperties(),
+) : SimuleringKlient(url, restClient, fagsystem, retry)
 
 class SimuleringMaskinKlient(
     url: URI,
     restClient: RestClient,
     fagsystem: String,
-) : SimuleringKlient(url, restClient, fagsystem)
+    retry: RetryKlientProperties = RetryKlientProperties(),
+) : SimuleringKlient(url, restClient, fagsystem, retry)

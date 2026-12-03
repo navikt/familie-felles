@@ -18,7 +18,7 @@ HTTP 409 fra `iverksettOppdrag` betyr at oppdraget allerede er mottatt. HTTP 409
 
 | Klientmetode | HTTP-kall | Returtype | Retry |
 |---|---|---|---|
-| `simuler(Utbetalingsoppdrag)` | `POST /api/simulering/v1` | `DetaljertSimuleringResultat` | Nei |
+| `simuler(Utbetalingsoppdrag)` | `POST /api/simulering/v1` | `DetaljertSimuleringResultat` | Ja |
 
 ### `AvstemmingKlient`
 
@@ -153,7 +153,7 @@ mvn -pl oppdrag-klient -am verify
 | Testklasse | Hva den verifiserer |
 |---|---|
 | `OppdragKontraktTest` | HTTP-metode, sti, query-parametere, JSON-body og utpakking av `Ressurs` for alle endepunktene, og validering av fagsystem og identer før kall. |
-| `OppdragFeilhåndteringTest` | Feiltyper, backendmelding og retry bare for lesekall. |
+| `OppdragFeilhåndteringTest` | Feiltyper, backendmelding og retry for status og simulering, men ikke iverksetting. |
 | `OppdragBackendKallTest` | URI-bygging med koding og query-parametere, JSON-headere, ukjent content-type og ugyldig JSON, standardmelding når `melding` mangler, interrupt-flagget og at `Error` ikke pakkes inn. |
 | `OppdragKlientAutoConfigurationTest` | Beanvalg med og uten `KlientTokenProvider`, scope til tokenfabrikken, egne overstyringer, påkrevd fagsystem og avvisning av tomt OBO-token. |
 | `OppdragKlientPropertiesTest` | Standardverdier, overstyringer og manglende konfigurasjon. |

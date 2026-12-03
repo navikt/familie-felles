@@ -29,6 +29,7 @@ import java.time.LocalDateTime
 class OppdragFeilhåndteringTest {
     private lateinit var server: MockRestServiceServer
     private lateinit var klient: OppdragMaskinKlient
+    private lateinit var simuleringKlient: SimuleringMaskinKlient
 
     @BeforeEach
     fun setUp() {
@@ -36,6 +37,13 @@ class OppdragFeilhåndteringTest {
         server = MockRestServiceServer.bindTo(builder).build()
         klient =
             OppdragMaskinKlient(
+                URI.create(BASE_URL),
+                builder.build(),
+                FAGSYSTEM,
+                RetryKlientProperties(delay = Duration.ofMillis(1)),
+            )
+        simuleringKlient =
+            SimuleringMaskinKlient(
                 URI.create(BASE_URL),
                 builder.build(),
                 FAGSYSTEM,
@@ -134,6 +142,90 @@ class OppdragFeilhåndteringTest {
 
     @Nested
     inner class Retry {
+        @ParameterizedTest
+        @ValueSource(ints = [502, 503, 504])
+        fun `simuler gjentas ved midlertidige HTTP-feil`(status: Int) {
+            // Arrange
+            server
+                .expect(times(2), requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withStatus(HttpStatus.valueOf(status)))
+            server
+                .expect(requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withSuccess(ressurs(data = """{"simuleringMottaker":[]}"""), MediaType.APPLICATION_JSON))
+
+            // Act
+            val resultat = simuleringKlient.simuler(utbetalingsoppdrag())
+
+            // Assert
+            assertThat(resultat.simuleringMottaker).isEmpty()
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = [400, 403, 500])
+        fun `simuler gjentas ikke ved andre HTTP-feil`(status: Int) {
+            // Arrange
+            server
+                .expect(once(), requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withStatus(HttpStatus.valueOf(status)))
+
+            // Act
+            val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
+            assertThat(feil.httpStatus).isEqualTo(status)
+            assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
+        }
+
+        @Test
+        fun `simuler gir HTTP-feil når retry er brukt opp`() {
+            // Arrange
+            server
+                .expect(times(3), requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
+
+            // Act
+            val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
+            assertThat(feil.httpStatus).isEqualTo(503)
+            assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
+        }
+
+        @Test
+        fun `simuler gjentas ikke når retry er deaktivert`() {
+            // Arrange
+            val builder = RestClient.builder()
+            server = MockRestServiceServer.bindTo(builder).build()
+            val klientUtenRetry =
+                SimuleringMaskinKlient(URI.create(BASE_URL), builder.build(), FAGSYSTEM, RetryKlientProperties(enabled = false))
+            server
+                .expect(once(), requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE))
+
+            // Act
+            val feil = assertThrows<OppdragException> { klientUtenRetry.simuler(utbetalingsoppdrag()) }
+
+            // Assert
+            assertThat(feil.httpStatus).isEqualTo(503)
+        }
+
+        @Test
+        fun `simuler gjentas ikke ved timeout`() {
+            // Arrange
+            server
+                .expect(once(), requestTo("$BASE_URL/api/simulering/v1"))
+                .andRespond(withException(SocketTimeoutException("timeout")))
+
+            // Act
+            val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
+
+            // Assert
+            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
+            assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
+        }
+
         @Test
         fun `hentStatus gjentas ved 503`() {
             // Arrange

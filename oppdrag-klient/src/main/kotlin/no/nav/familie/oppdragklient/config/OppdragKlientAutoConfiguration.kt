@@ -61,18 +61,18 @@ class OppdragKlientAutoConfiguration(
     @ConditionalOnBean(KlientTokenProvider::class)
     @ConditionalOnMissingBean(SimuleringOboKlient::class)
     fun simuleringOboKlient(klientTokenProvider: KlientTokenProvider): SimuleringOboKlient =
-        SimuleringOboKlient(url(), obo(klientTokenProvider, properties.simuleringReadTimeout), fagsystem())
+        SimuleringOboKlient(url(), obo(klientTokenProvider, properties.simuleringReadTimeout), fagsystem(), properties.retry)
 
     @Bean
     @ConditionalOnBean(KlientTokenProvider::class)
     @ConditionalOnMissingBean(SimuleringHybridKlient::class)
     fun simuleringHybridKlient(klientTokenProvider: KlientTokenProvider): SimuleringHybridKlient =
-        SimuleringHybridKlient(url(), hybrid(klientTokenProvider, properties.simuleringReadTimeout), fagsystem())
+        SimuleringHybridKlient(url(), hybrid(klientTokenProvider, properties.simuleringReadTimeout), fagsystem(), properties.retry)
 
     @Bean
     @ConditionalOnMissingBean(SimuleringMaskinKlient::class)
     fun simuleringMaskinKlient(): SimuleringMaskinKlient =
-        SimuleringMaskinKlient(url(), maskin(properties.simuleringReadTimeout), fagsystem())
+        SimuleringMaskinKlient(url(), maskin(properties.simuleringReadTimeout), fagsystem(), properties.retry)
 
     @Bean
     @ConditionalOnMissingBean(AvstemmingMaskinKlient::class)
