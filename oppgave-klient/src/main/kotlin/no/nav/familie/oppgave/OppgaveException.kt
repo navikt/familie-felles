@@ -1,16 +1,12 @@
 package no.nav.familie.oppgave
 
+import no.nav.familie.felles.klient.Feiltype
+
 enum class OppgaveOperasjon {
     FINN_OPPGAVER,
     OPPRETT_OPPGAVE,
     HENT_OPPGAVE,
     PATCH_OPPGAVE,
-}
-
-enum class OppgaveFeiltype {
-    HTTP,
-    TRANSPORT,
-    UGYLDIG_RESPONS,
 }
 
 /**
@@ -19,7 +15,7 @@ enum class OppgaveFeiltype {
  */
 class OppgaveException(
     val operasjon: OppgaveOperasjon,
-    val feiltype: OppgaveFeiltype,
+    val feiltype: Feiltype,
     val httpStatus: Int?,
     val korrelasjonsId: String,
     message: String? = null,

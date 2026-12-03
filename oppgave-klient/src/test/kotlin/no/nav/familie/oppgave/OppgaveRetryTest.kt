@@ -1,5 +1,6 @@
 package no.nav.familie.oppgave
 
+import no.nav.familie.felles.klient.Feiltype
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppgave.modell.FinnOppgaverRequest
 import no.nav.familie.oppgave.modell.OpprettOppgaveRequest
@@ -81,7 +82,7 @@ class OppgaveRetryTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(321, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
@@ -147,7 +148,7 @@ class OppgaveRetryTest {
             }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.CONFLICT.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.PATCH_OPPGAVE)
     }

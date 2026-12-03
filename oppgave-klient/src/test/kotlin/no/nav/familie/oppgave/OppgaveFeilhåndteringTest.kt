@@ -1,5 +1,6 @@
 package no.nav.familie.oppgave
 
+import no.nav.familie.felles.klient.Feiltype
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppgave.modell.OpprettOppgaveRequest
 import no.nav.familie.oppgave.modell.PatchOppgaveRequest
@@ -77,7 +78,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(mdcCallId)
@@ -109,7 +110,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
@@ -131,7 +132,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.cause).isNull()
     }
@@ -148,7 +149,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.cause).isNotNull()
     }
 
@@ -169,7 +170,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.cause).isNotNull()
     }
 
@@ -185,7 +186,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.cause).isInstanceOf(UnknownContentTypeException::class.java)
     }
 
@@ -211,7 +212,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.opprettOppgave(request, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
         assertThat(feil.httpStatus).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value())
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.OPPRETT_OPPGAVE)
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
@@ -233,7 +234,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.opprettOppgave(request, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.OPPRETT_OPPGAVE)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
@@ -263,7 +264,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.opprettOppgave(request, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.UGYLDIG_RESPONS)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.korrelasjonsId).isEqualTo(CORRELATION_ID)
@@ -284,7 +285,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.patchOppgave(1, request, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.TRANSPORT)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
         assertThat(feil.httpStatus).isNull()
         assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.PATCH_OPPGAVE)
         assertThat(feil.cause).isInstanceOf(ResourceAccessException::class.java)
@@ -301,7 +302,7 @@ class OppgaveFeilhåndteringTest {
         val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
         // Assert
-        assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.TRANSPORT)
+        assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
         assertThat(feil.cause).isSameAs(original)
     }
 
@@ -329,7 +330,7 @@ class OppgaveFeilhåndteringTest {
             val feil = assertThrows<OppgaveException> { klient.hentOppgave(1, CORRELATION_ID) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.TRANSPORT)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
             assertThat(feil.cause).isSameAs(original)
             assertThat(Thread.currentThread().isInterrupted).isTrue()
         } finally {

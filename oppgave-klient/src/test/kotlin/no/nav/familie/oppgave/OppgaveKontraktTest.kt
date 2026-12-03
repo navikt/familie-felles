@@ -7,6 +7,7 @@ import ch.qos.logback.core.read.ListAppender
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationHandler
 import io.micrometer.observation.ObservationRegistry
+import no.nav.familie.felles.klient.Feiltype
 import no.nav.familie.log.mdc.MDCConstants
 import no.nav.familie.oppgave.modell.Brukertype
 import no.nav.familie.oppgave.modell.FinnOppgaverRequest
@@ -542,7 +543,7 @@ class OppgaveKontraktTest {
             val feil = assertThrows<OppgaveException> { klient.opprettOppgave(request, korrelasjonsId) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(HttpStatus.CONFLICT.value())
             assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.OPPRETT_OPPGAVE)
             assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
@@ -585,7 +586,7 @@ class OppgaveKontraktTest {
                 }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppgaveFeiltype.HTTP)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(statusCode)
             assertThat(feil.operasjon).isEqualTo(OppgaveOperasjon.HENT_OPPGAVE)
             assertThat(feil.korrelasjonsId).isEqualTo(korrelasjonsId)
