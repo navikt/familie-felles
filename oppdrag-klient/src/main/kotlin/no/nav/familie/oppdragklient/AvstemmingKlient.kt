@@ -28,7 +28,7 @@ sealed class AvstemmingKlient(
     fun grensesnittavstem(
         fra: LocalDateTime,
         til: LocalDateTime,
-        avstemmingId: UUID? = null,
+        avstemmingId: UUID,
     ) {
         kall.post(
             OppdragKlientOperasjon.GRENSESNITTAVSTEM,

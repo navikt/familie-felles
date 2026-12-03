@@ -24,7 +24,7 @@ HTTP 409 fra `iverksettOppdrag` betyr at oppdraget allerede er mottatt. HTTP 409
 
 | Klientmetode | HTTP-kall | Returtype | Retry |
 |---|---|---|---|
-| `grensesnittavstem(fra, til, avstemmingId?)` | `POST /api/grensesnittavstemming` | `Unit` | Nei |
+| `grensesnittavstem(fra, til, avstemmingId)` | `POST /api/grensesnittavstemming` | `Unit` | Nei |
 | `konsistensavstemStart(tidspunkt, transaksjonsId)` | `POST /api/v2/konsistensavstemming?sendStartmelding=true&sendAvsluttmelding=false&transaksjonsId=…` | `Unit` | Nei |
 | `konsistensavstemData(tidspunkt, perioder, transaksjonsId)` | `POST /api/v2/konsistensavstemming?sendStartmelding=false&sendAvsluttmelding=false&transaksjonsId=…` | `Unit` | Nei |
 | `konsistensavstemAvslutt(tidspunkt, transaksjonsId)` | `POST /api/v2/konsistensavstemming?sendStartmelding=false&sendAvsluttmelding=true&transaksjonsId=…` | `Unit` | Nei |
