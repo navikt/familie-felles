@@ -1,5 +1,7 @@
 package no.nav.familie.saf
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.Feiltype.UGYLDIG_RESPONS
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.springframework.core.ParameterizedTypeReference
@@ -76,15 +78,15 @@ sealed class SafKlient(
 
     private fun <T> pakkUtData(respons: SafRespons<T>?): T =
         when {
-            respons == null -> throw SafException("Svar fra Saf mangler body")
+            respons == null -> throw SafException(feiltype = UGYLDIG_RESPONS)
 
             respons.errors.isNotEmpty() -> throw SafException(
-                message = "Svar fra Saf inneholder feil",
+                feiltype = UGYLDIG_RESPONS,
                 errors = respons.errors,
                 httpStatus = utledHttpStatus(respons.errors),
             )
 
-            respons.data == null -> throw SafException("Svar fra Saf mangler data")
+            respons.data == null -> throw SafException(feiltype = UGYLDIG_RESPONS)
 
             else -> respons.data
         }
@@ -107,7 +109,7 @@ sealed class SafKlient(
                     .accept(ALL)
                     .retrieve()
                     .body<ByteArray>()
-            } ?: throw SafException("Svar fra Saf mangler body")
+            } ?: throw SafException(feiltype = UGYLDIG_RESPONS)
         }.getOrElse(::håndterThrowable)
 
     private fun håndterThrowable(feil: Throwable): Nothing =
@@ -118,7 +120,7 @@ sealed class SafKlient(
 
             is RestClientResponseException -> {
                 SafException(
-                    message = "Kall mot Saf feilet med HTTP-status ${feil.statusCode.value()}",
+                    feiltype = Feiltype.HTTP,
                     httpStatus = feil.statusCode.value(),
                     cause = feil,
                 )
@@ -129,7 +131,7 @@ sealed class SafKlient(
             }
 
             is Exception -> {
-                SafException(cause = feil)
+                SafException(feiltype = Feiltype.TRANSPORT, cause = feil)
             }
 
             // Error kastes videre uendret.
@@ -152,7 +154,11 @@ sealed class SafKlient(
                         .joinToString(".") { it.propertyName ?: "[${it.index}]" }
                         .takeIf(String::isNotEmpty)
                 }.toList()
-        return SafException("Svar fra Saf kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
+                .takeIf { it.isNotEmpty() }
+        return SafException(
+            feiltype = UGYLDIG_RESPONS,
+            message = stier?.let { "Kall mot Saf feilet: Svar kunne ikke leses: $it" },
+        )
     }
 
     private fun utledHttpStatus(errors: List<SafFeil>): Int? {

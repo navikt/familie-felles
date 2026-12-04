@@ -87,7 +87,7 @@ class PdlRetryIntegrasjonTest {
 
         // Assert
         assertThat(feil.httpStatus).isEqualTo(status)
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet med HTTP-status $status")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=HTTP, httpStatus=$status")
         assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
         assertThat(feil.suppressed).isEmpty()
     }

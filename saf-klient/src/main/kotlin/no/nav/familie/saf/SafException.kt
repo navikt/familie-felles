@@ -1,8 +1,30 @@
 package no.nav.familie.saf
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
+
 class SafException(
-    message: String = "Kall mot Saf feilet",
-    val errors: List<SafFeil> = emptyList(),
-    val httpStatus: Int? = null,
+    errors: List<SafFeil> = emptyList(),
+    feiltype: Feiltype,
+    httpStatus: Int? = null,
     cause: Throwable? = null,
-) : RuntimeException(message, cause)
+    message: String? = null,
+) : KlientException(
+        feiltype = feiltype,
+        httpStatus = httpStatus,
+        cause = cause,
+        message =
+            message ?: (
+                "Kall mot Saf feilet: feiltype=$feiltype, httpStatus=$httpStatus" +
+                    errors
+                        .mapNotNull { feil ->
+                            feil.message
+                                // Matcher Unicode-kontrolltegn (Cc), linjeskilletegn (U+2028) og avsnittsskilletegn (U+2029)
+                                ?.replace(Regex("[\\p{Cc}\\u2028\\u2029]"), " ")
+                                ?.trim()
+                                ?.takeIf(String::isNotBlank)
+                        }.takeIf { it.isNotEmpty() }
+                        ?.joinToString("; ", prefix = ", errors=")
+                        .orEmpty()
+            ),
+    )

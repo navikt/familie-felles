@@ -1,10 +1,14 @@
 package no.nav.familie.oppdragklient.internal
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.Feiltype.RESSURS_FEIL
+import no.nav.familie.felles.klient.Feiltype.TRANSPORT
+import no.nav.familie.felles.klient.Feiltype.UGYLDIG_RESPONS
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
+import no.nav.familie.kontrakter.felles.Ressurs.Status.SUKSESS
 import no.nav.familie.oppdragklient.OppdragException
-import no.nav.familie.oppdragklient.OppdragKlientFeiltype
 import no.nav.familie.oppdragklient.OppdragKlientOperasjon
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType.APPLICATION_JSON
@@ -90,18 +94,17 @@ internal class OppdragBackendKall(
         operasjon: OppdragKlientOperasjon,
     ): T {
         if (ressurs == null) {
-            throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null)
+            throw OppdragException(operasjon, UGYLDIG_RESPONS)
         }
-        if (ressurs.status != Ressurs.Status.SUKSESS) {
+        if (ressurs.status != SUKSESS) {
             throw OppdragException(
-                operasjon,
-                OppdragKlientFeiltype.RESSURS_FEIL,
-                null,
+                operasjon = operasjon,
+                feiltype = RESSURS_FEIL,
                 message = ressurs.melding.takeIf(String::isNotBlank),
             )
         }
         return ressurs.data
-            ?: throw OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null)
+            ?: throw OppdragException(operasjon, UGYLDIG_RESPONS)
     }
 
     private fun håndterThrowable(
@@ -111,25 +114,25 @@ internal class OppdragBackendKall(
         throw when (feil) {
             is RestClientResponseException -> {
                 OppdragException(
-                    operasjon,
-                    OppdragKlientFeiltype.HTTP,
-                    feil.statusCode.value(),
+                    operasjon = operasjon,
+                    feiltype = Feiltype.HTTP,
+                    httpStatus = feil.statusCode.value(),
                     message = lesFeilmelding(feil),
                     cause = feil,
                 )
             }
 
             is UnknownContentTypeException -> {
-                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, cause = feil)
+                OppdragException(operasjon, UGYLDIG_RESPONS, cause = feil)
             }
 
             is RestClientException if feil.cause is HttpMessageConversionException -> {
-                OppdragException(operasjon, OppdragKlientFeiltype.UGYLDIG_RESPONS, null, cause = feil)
+                OppdragException(operasjon, UGYLDIG_RESPONS, cause = feil)
             }
 
             is Exception -> {
                 if (feil is InterruptedException) Thread.currentThread().interrupt()
-                OppdragException(operasjon, OppdragKlientFeiltype.TRANSPORT, null, cause = feil)
+                OppdragException(operasjon, TRANSPORT, cause = feil)
             }
 
             else -> {

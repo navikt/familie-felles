@@ -1,9 +1,10 @@
 package no.nav.familie.oppdragklient.internal
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.Ressurs
 import no.nav.familie.oppdragklient.OppdragException
-import no.nav.familie.oppdragklient.OppdragKlientFeiltype
 import no.nav.familie.oppdragklient.OppdragKlientOperasjon
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -123,7 +124,7 @@ class OppdragBackendKallTest {
             val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
             assertThat(feil.httpStatus).isNull()
         }
 
@@ -136,7 +137,7 @@ class OppdragBackendKallTest {
             val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         }
 
         @ParameterizedTest
@@ -151,8 +152,9 @@ class OppdragBackendKallTest {
             val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
-            assertThat(feil.httpStatus).isEqualTo(400)
+            val klientFeil: KlientException = feil
+            assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
+            assertThat(klientFeil.httpStatus).isEqualTo(400)
             assertThat(feil.message).startsWith("Kall mot familie-oppdrag-backend feilet")
         }
 
@@ -165,7 +167,7 @@ class OppdragBackendKallTest {
             val feil = assertThrows<OppdragException> { kall.get(OPERASJON, URI.create(TEST_URL), STRENG) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
             assertThat(Thread.interrupted()).isTrue()
         }
 

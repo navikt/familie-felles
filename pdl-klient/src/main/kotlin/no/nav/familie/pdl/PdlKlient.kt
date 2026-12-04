@@ -1,5 +1,8 @@
 package no.nav.familie.pdl
 
+import no.nav.familie.felles.klient.Feiltype.HTTP
+import no.nav.familie.felles.klient.Feiltype.TRANSPORT
+import no.nav.familie.felles.klient.Feiltype.UGYLDIG_RESPONS
 import no.nav.familie.felles.klient.retry.RetryKlient
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import org.springframework.core.ParameterizedTypeReference
@@ -78,17 +81,32 @@ sealed class PdlKlient(
 
     private fun <T> pakkUtData(respons: PdlRespons<T>?): T =
         when {
-            respons == null -> throw PdlException("Svar fra PDL mangler body")
-            respons.errors.isNotEmpty() -> throw PdlException("Svar fra PDL inneholder feil", respons.errors)
-            respons.data == null -> throw PdlException("Svar fra PDL mangler data")
-            else -> respons.data
+            respons == null -> {
+                throw PdlException(feiltype = UGYLDIG_RESPONS)
+            }
+
+            respons.errors.isNotEmpty() -> {
+                throw PdlException(
+                    feiltype = UGYLDIG_RESPONS,
+                    errors = respons.errors,
+                    httpStatus = utledHttpStatus(respons.errors),
+                )
+            }
+
+            respons.data == null -> {
+                throw PdlException(feiltype = UGYLDIG_RESPONS)
+            }
+
+            else -> {
+                respons.data
+            }
         }
 
     private fun håndterThrowable(feil: Throwable): Nothing =
         throw when (feil) {
             is RestClientResponseException -> {
                 PdlException(
-                    message = "Kall mot PDL feilet med HTTP-status ${feil.statusCode.value()}",
+                    feiltype = HTTP,
                     httpStatus = feil.statusCode.value(),
                     cause = feil,
                 )
@@ -103,7 +121,7 @@ sealed class PdlKlient(
             }
 
             is Exception -> {
-                PdlException(cause = feil)
+                PdlException(feiltype = TRANSPORT, cause = feil)
             }
 
             // Error pakkes bevisst ikke inn, men kastes videre uendret.
@@ -121,7 +139,28 @@ sealed class PdlKlient(
                         .joinToString(".") { it.propertyName ?: "[${it.index}]" }
                         .takeIf(String::isNotEmpty)
                 }.toList()
-        return PdlException("Svar fra PDL kunne ikke leses${if (stier.isNotEmpty()) ": $stier" else ""}")
+                .takeIf { it.isNotEmpty() }
+        return PdlException(
+            feiltype = UGYLDIG_RESPONS,
+            message = stier?.let { "Kall mot PDL feilet: Svar kunne ikke leses: $it" },
+        )
+    }
+
+    private fun utledHttpStatus(errors: List<PdlFeil>): Int? {
+        val koder = errors.mapNotNull { it.extensions?.code }.toSet()
+        return HTTP_STATUS_FOR_GRAPHQL_KODE.entries.firstOrNull { it.key in koder }?.value
+    }
+
+    private companion object {
+        // Rekkefølgen er prioriteten når svaret har flere feil
+        val HTTP_STATUS_FOR_GRAPHQL_KODE =
+            linkedMapOf(
+                "unauthenticated" to 401,
+                "unauthorized" to 403,
+                "not_found" to 404,
+                "bad_request" to 400,
+                "server_error" to 500,
+            )
     }
 }
 

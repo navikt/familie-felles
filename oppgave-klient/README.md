@@ -214,7 +214,10 @@ Klienten skriver ikke til MDC. Appen må videreføre konteksten ved trådbytte o
 ## Feil
 
 Feil fra HTTP-operasjonene kastes som `OppgaveException`, med `operasjon`, `feiltype`, eventuell `httpStatus`
-og `korrelasjonsId`:
+og `korrelasjonsId`.
+
+`OppgaveException` bruker argumentrekkefølgen `operasjon`, `korrelasjonsId`, `feiltype`, `httpStatus`,
+`cause`, `message`. `httpStatus` har null som standardverdi. Oppdater posisjonelle konstruktørkall og kompiler på nytt.
 
 | Situasjon                                       | `feiltype`        | `httpStatus` | `cause`                                   |
 |-------------------------------------------------|-------------------|--------------|-------------------------------------------|
@@ -224,7 +227,8 @@ og `korrelasjonsId`:
 | Ugyldig JSON, ukjent enum eller innholdstype    | `UGYLDIG_RESPONS` | `null`       | Opprinnelig lesefeil                      |
 
 Ved HTTP-feil brukes feilresponsens `feilmelding` som `message` når feltet er en ikke-blank JSON-streng.
-Ellers brukes en generell melding med metadata. Meldingen bevares uendret, også med linjeskift og kontrolltegn.
+Ellers brukes en generell melding med metadata og prefikset `Kall mot oppgave feilet`.
+Meldingen bevares uendret, også med linjeskift og kontrolltegn.
 Behandle den som data, ikke som en ferdig logglinje.
 
 HTTP-statusen kan komme fra Oppgave eller tokenendepunktet. Klienten skiller ikke mellom disse og oversetter

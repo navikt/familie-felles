@@ -1,17 +1,30 @@
 package no.nav.familie.pdl
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
+
 open class PdlException(
-    message: String = "Kall mot PDL feilet",
-    val errors: List<PdlFeil> = emptyList(),
-    val httpStatus: Int? = null,
+    errors: List<PdlFeil> = emptyList(),
+    feiltype: Feiltype,
+    httpStatus: Int? = null,
     cause: Throwable? = null,
-) : RuntimeException(message, cause) {
-    val feilmelding: String
-        get() =
-            message +
-                errors
-                    .mapNotNull { it.message?.takeIf(String::isNotBlank) }
-                    .takeIf { it.isNotEmpty() }
-                    ?.joinToString(prefix = ": ", separator = "; ")
-                    .orEmpty()
-}
+    message: String? = null,
+) : KlientException(
+        feiltype = feiltype,
+        httpStatus = httpStatus,
+        cause = cause,
+        message =
+            message ?: (
+                "Kall mot PDL feilet: feiltype=$feiltype, httpStatus=$httpStatus" +
+                    errors
+                        .mapNotNull { feil ->
+                            feil.message
+                                // Matcher Unicode-kontrolltegn (Cc), linjeskilletegn (U+2028) og avsnittsskilletegn (U+2029)
+                                ?.replace(Regex("[\\p{Cc}\\u2028\\u2029]"), " ")
+                                ?.trim()
+                                ?.takeIf(String::isNotBlank)
+                        }.takeIf { it.isNotEmpty() }
+                        ?.joinToString("; ", prefix = ", errors=")
+                        .orEmpty()
+            ),
+    )

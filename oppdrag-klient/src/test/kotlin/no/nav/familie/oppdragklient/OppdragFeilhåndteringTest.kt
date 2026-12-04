@@ -1,5 +1,7 @@
 package no.nav.familie.oppdragklient
 
+import no.nav.familie.felles.klient.Feiltype
+import no.nav.familie.felles.klient.KlientException
 import no.nav.familie.felles.klient.retry.RetryKlientProperties
 import no.nav.familie.kontrakter.felles.oppdrag.OppdragId
 import no.nav.familie.kontrakter.felles.oppdrag.Utbetalingsoppdrag
@@ -67,7 +69,10 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.RESSURS_FEIL)
+            val klientFeil: KlientException = feil
+            assertThat(klientFeil.feiltype).isEqualTo(Feiltype.RESSURS_FEIL)
+            assertThat(klientFeil.httpStatus).isNull()
+            assertThat(klientFeil.cause).isNull()
             assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.HENT_STATUS)
             assertThat(feil.httpStatus).isNull()
             assertThat(feil.message).isEqualTo("Fant ikke oppdrag")
@@ -89,8 +94,9 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { klient.opprettManuellKvittering(OPPDRAG_ID) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
-            assertThat(feil.httpStatus).isEqualTo(status)
+            val klientFeil: KlientException = feil
+            assertThat(klientFeil.feiltype).isEqualTo(Feiltype.HTTP)
+            assertThat(klientFeil.httpStatus).isEqualTo(status)
             assertThat(feil.message).isEqualTo("Feil fra backend")
             assertThat(feil.message).doesNotContain("stacktrace-fra-backend")
         }
@@ -120,7 +126,7 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { klient.iverksettOppdrag(utbetalingsoppdrag()) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
             assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.IVERKSETT_OPPDRAG)
         }
 
@@ -136,7 +142,7 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { klient.hentStatus(OPPDRAG_ID) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.UGYLDIG_RESPONS)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         }
     }
 
@@ -172,7 +178,7 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(status)
             assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
         }
@@ -188,7 +194,7 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.HTTP)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(503)
             assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
         }
@@ -222,7 +228,7 @@ class OppdragFeilhåndteringTest {
             val feil = assertThrows<OppdragException> { simuleringKlient.simuler(utbetalingsoppdrag()) }
 
             // Assert
-            assertThat(feil.feiltype).isEqualTo(OppdragKlientFeiltype.TRANSPORT)
+            assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
             assertThat(feil.operasjon).isEqualTo(OppdragKlientOperasjon.SIMULER)
         }
 
