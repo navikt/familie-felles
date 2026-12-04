@@ -44,57 +44,70 @@ class SafKlientTest {
 
     @Test
     fun `fallback inkluderer normaliserte feilbeskjeder i rekkefølge`() {
-        val feil =
-            SafException(
-                feiltype = Feiltype.UGYLDIG_RESPONS,
-                errors = listOf(SafFeil(message = "  Første melding  "), SafFeil(message = "Andre melding")),
-            )
+        // Arrange
+        val errors = listOf(SafFeil(message = "  Første melding  "), SafFeil(message = "Andre melding"))
 
+        // Act
+        val feil = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors)
+
+        // Assert
         assertThat(
             feil.message,
-        ).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null, errors: Første melding; Andre melding")
+        ).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=Første melding; Andre melding")
     }
 
     @Test
     fun `fallback utelater null tomme blanke og kontrolltegnbeskjeder`() {
-        val feil =
-            SafException(
-                feiltype = Feiltype.UGYLDIG_RESPONS,
-                errors =
-                    listOf(
-                        SafFeil(message = null),
-                        SafFeil(message = ""),
-                        SafFeil(message = "  \t\r\n  "),
-                        SafFeil(message = "\u0000\u0085\u2028\u2029"),
-                    ),
+        // Arrange
+        val errors =
+            listOf(
+                SafFeil(message = null),
+                SafFeil(message = ""),
+                SafFeil(message = "  \t\r\n  "),
+                SafFeil(message = "\u0000\u0085\u2028\u2029"),
             )
 
-        assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+        // Act
+        val feil = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors)
+
+        // Assert
+        assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
     }
 
     @Test
     fun `eksplisitt melding beholdes uendret`() {
+        // Arrange
         val errors = listOf(SafFeil(message = " SAF-feil\n"))
 
-        assertThat(SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "egen melding").message)
-            .isEqualTo("egen melding")
-        assertThat(SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "").message).isEmpty()
-        assertThat(SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "linje 1\nlinje 2").message)
-            .isEqualTo("linje 1\nlinje 2")
+        // Act
+        val feilMedMelding = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "egen melding")
+        val feilMedTomMelding = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "")
+        val feilMedLinjeskift = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors, message = "linje 1\nlinje 2")
+
+        // Assert
+        assertThat(feilMedMelding.message).isEqualTo("egen melding")
+        assertThat(feilMedTomMelding.message).isEmpty()
+        assertThat(feilMedLinjeskift.message).isEqualTo("linje 1\nlinje 2")
     }
 
     @Test
     fun `fallback erstatter alle kontrolltegn med mellomrom`() {
+        // Arrange
         val kontrolltegn = (0x00..0x1f).map(Int::toChar) + (0x7f..0x9f).map(Int::toChar) + listOf('\u2028', '\u2029')
         val melding = "før${kontrolltegn.joinToString("")}etter"
         val forventet = "før${" ".repeat(kontrolltegn.size)}etter"
 
-        assertThat(SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = listOf(SafFeil(message = melding))).message)
-            .isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null, errors: $forventet")
+        // Act
+        val feil = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = listOf(SafFeil(message = melding)))
+
+        // Assert
+        assertThat(feil.message)
+            .isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=$forventet")
     }
 
     @Test
     fun `fallback eksponerer ikke saf-feilmetadata`() {
+        // Arrange
         val errors =
             listOf(
                 SafFeil(
@@ -109,10 +122,14 @@ class SafKlientTest {
                         ),
                 ),
             )
-        val feil = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors)
         val metadataMarkører = listOf("821", "923", "PATH_MARKER", "CODE_MARKER", "DETAILS_MARKER", "CLASSIFICATION_MARKER")
 
-        val forventetMelding = "Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null, errors: ufarlig melding"
+        val forventetMelding = "Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=ufarlig melding"
+
+        // Act
+        val feil = SafException(feiltype = Feiltype.UGYLDIG_RESPONS, errors = errors)
+
+        // Assert
         assertThat(feil.message).isEqualTo(forventetMelding)
         assertThat(feil.toString()).contains(forventetMelding)
         metadataMarkører.forEach {
@@ -207,19 +224,18 @@ class SafKlientTest {
             val respons = jacksonObjectMapper().readValue<SafRespons<Map<String, String>>>(responseBody)
             val safFeil = respons.errors.single()
 
+            // Act
+            val feil = assertThrows<SafException> { klient.hent<Map<String, String>>(QUERY, emptyMap()) }
+
+            // Assert
             assertThat(respons.data).containsEntry("resultat", resultat)
             assertThat(safFeil.message).isEqualTo(message)
             assertThat(safFeil.locations).containsExactly(mapOf("line" to 1, "column" to 2))
             assertThat(safFeil.path).containsExactly(path, 0)
             assertThat(safFeil.extensions?.code).isEqualTo(code)
             assertThat(safFeil.extensions?.classification).isEqualTo(classification)
-
-            // Act
-            val feil = assertThrows<SafException> { klient.hent<Map<String, String>>(QUERY, emptyMap()) }
-
-            // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null, errors: $message")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=$message")
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
         }
@@ -235,7 +251,7 @@ class SafKlientTest {
             val feil = assertThrows<SafException> { klient.hent<Map<String, String>>(QUERY, emptyMap()) }
 
             // Assert
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null, errors: message")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=message")
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
             assertThat(feil.httpStatus).isNull()
         }
@@ -264,7 +280,7 @@ class SafKlientTest {
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
             assertThat(feil.httpStatus).isEqualTo(forventetStatus)
             assertThat(feil.cause).isNull()
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: $forventetStatus")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=$forventetStatus")
         }
 
         @ParameterizedTest
@@ -293,7 +309,7 @@ class SafKlientTest {
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
             assertThat(feil.httpStatus).isEqualTo(forventetStatus)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: $forventetStatus")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=$forventetStatus")
         }
 
         @ParameterizedTest
@@ -311,7 +327,7 @@ class SafKlientTest {
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(status)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype HTTP, httpStatus: $status")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=HTTP, httpStatus=$status")
             assertThat(feil.message).doesNotContain(body)
             assertThat(feil.cause).isInstanceOf(RestClientResponseException::class.java)
             assertThat((feil.cause as RestClientResponseException).responseBodyAsString).isEqualTo(body)
@@ -347,7 +363,7 @@ class SafKlientTest {
             assertThat(feil.httpStatus).isNull()
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
             if (body.isNotEmpty()) {
                 assertThat(feil.message).doesNotContain(body)
                 assertThat(feil.stackTraceToString()).doesNotContain(body)
@@ -367,7 +383,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.TRANSPORT)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype TRANSPORT, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=TRANSPORT, httpStatus=null")
             assertThat(feil.message).doesNotContain(message)
             assertThat(feil.cause).isSameAs(originalFeil)
             assertThat(feil.suppressed).isEmpty()
@@ -395,7 +411,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
             assertThat(feil.stackTraceToString()).doesNotContain(body)
@@ -414,7 +430,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
             assertThat(feil.stackTraceToString()).doesNotContain(message)
@@ -434,7 +450,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
             assertThat(feil.stackTraceToString()).doesNotContain(message)
@@ -464,6 +480,7 @@ class SafKlientTest {
 
         @Test
         fun `jackson-feil direkte fra interceptor klassifiseres som ugyldig respons`() {
+            // Arrange
             val jacksonFeil =
                 assertThrows<JacksonException> {
                     jacksonObjectMapper().readValue<TestJacksonType>("""{"tall":"verdi"}""")
@@ -471,8 +488,10 @@ class SafKlientTest {
             val restClient = RestClient.builder().requestInterceptor { _, _, _ -> throw jacksonFeil }.build()
             val klientMedJacksonfeil = SafOboKlient(URI.create(BASE_URL), restClient)
 
+            // Act
             val feil = assertThrows<SafException> { klientMedJacksonfeil.hent<String>(QUERY, emptyMap()) }
 
+            // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
             assertThat(feil.message).isEqualTo("Kall mot Saf feilet: Svar kunne ikke leses: [tall]")
             assertThat(feil.cause).isNull()
@@ -583,7 +602,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil).hasMessage("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil).hasMessage("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
         }
 
         @Test
@@ -600,7 +619,7 @@ class SafKlientTest {
             assertThat(feil.feiltype).isEqualTo(Feiltype.HTTP)
             assertThat(feil.httpStatus).isEqualTo(502)
             assertThat(feil.cause).isSameAs(originalFeil)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype HTTP, httpStatus: 502")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=HTTP, httpStatus=502")
             assertThat(feil.message).doesNotContain("message")
             assertThat(feil.suppressed).isEmpty()
         }
@@ -618,7 +637,7 @@ class SafKlientTest {
 
             // Assert
             assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
-            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: null")
+            assertThat(feil.message).isEqualTo("Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null")
             assertThat(feil.cause).isNull()
             assertThat(feil.suppressed).isEmpty()
             assertThat(feil.stackTraceToString()).doesNotContain(message)

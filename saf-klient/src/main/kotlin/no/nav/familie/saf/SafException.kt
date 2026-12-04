@@ -6,16 +6,16 @@ import no.nav.familie.felles.klient.KlientException
 class SafException(
     errors: List<SafFeil> = emptyList(),
     feiltype: Feiltype,
-    cause: Throwable? = null,
     httpStatus: Int? = null,
+    cause: Throwable? = null,
     message: String? = null,
 ) : KlientException(
         feiltype = feiltype,
-        cause = cause,
         httpStatus = httpStatus,
+        cause = cause,
         message =
             message ?: (
-                "Kall mot Saf feilet: feiltype $feiltype, httpStatus: $httpStatus" +
+                "Kall mot Saf feilet: feiltype=$feiltype, httpStatus=$httpStatus" +
                     errors
                         .mapNotNull { feil ->
                             feil.message
@@ -24,7 +24,7 @@ class SafException(
                                 ?.trim()
                                 ?.takeIf(String::isNotBlank)
                         }.takeIf { it.isNotEmpty() }
-                        ?.joinToString("; ", prefix = ", errors: ")
+                        ?.joinToString("; ", prefix = ", errors=")
                         .orEmpty()
             ),
     )

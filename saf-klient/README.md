@@ -182,7 +182,7 @@ må vurdere minnebruk ved store dokumenter og mange samtidige kall. Klienten har
 Feil fra kallet mot Saf kastes som `SafException`. Alle klientunntak arver `feiltype` fra `KlientException`.
 Importer `Feiltype` fra `no.nav.familie.felles.klient`.
 
-`SafException` bruker argumentrekkefølgen `errors`, `feiltype`, `cause`, `httpStatus`, `message`. `feiltype` har ingen standardverdi.
+`SafException` bruker argumentrekkefølgen `errors`, `feiltype`, `httpStatus`, `cause`, `message`. `feiltype` har ingen standardverdi.
 Når `message` er null, bygger klassen fallback-meldingen fra `feiltype`, `httpStatus` og meldingene i `errors`.
 En eksplisitt melding beholdes uendret, også tom streng.
 `errors` er bare en konstruktørparameter, ikke en offentlig egenskap.
@@ -224,7 +224,7 @@ ikke alene som `not_found`.
 Klienten bruker fallback-meldingen ved GraphQL-feil, HTTP-feil og manglende body eller data. Eksempel:
 
 ```text
-Kall mot Saf feilet: feiltype UGYLDIG_RESPONS, httpStatus: 404, errors: Første feil; Andre feil
+Kall mot Saf feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=Første feil; Andre feil
 ```
 
 Bare `errors[*].message` tas med, i samme rekkefølge som i svaret. Kontrolltegn (Unicode-kategori `Cc`)

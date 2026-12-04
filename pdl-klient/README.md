@@ -237,7 +237,7 @@ felt ignoreres.
 Klienten bruker fallback-meldingen ved GraphQL-feil, HTTP-feil og manglende body eller data. Eksempel:
 
 ```text
-Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=: Fant ikke person
+Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=Fant ikke person
 ```
 
 Bare `errors[*].message` tas med, i samme rekkefølge som i svaret. Kontrolltegn (Unicode-kategori `Cc`)

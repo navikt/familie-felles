@@ -271,7 +271,7 @@ class PdlKlientTest {
         assertThat(feil).isExactlyInstanceOf(PdlException::class.java)
         assertThat(
             feil.message,
-        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=$forventetHttpStatus, errors=: $forventetFeilmelding")
+        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=$forventetHttpStatus, errors=$forventetFeilmelding")
         assertThat(deserialiserFeil(body)).containsExactly(forventetFeil)
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.httpStatus).isEqualTo(forventetHttpStatus)
@@ -561,7 +561,7 @@ class PdlKlientTest {
 
         assertThat(
             feil.message,
-        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Første melding; Andre melding")
+        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=Første melding; Andre melding")
     }
 
     @Test
@@ -592,7 +592,7 @@ class PdlKlientTest {
 
         assertThat(
             feil.message,
-        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: A${" ".repeat(65)}B  C")
+        ).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=A${" ".repeat(65)}B  C")
         assertThat(feil.toString()).doesNotContain("\n", "\r", "\t")
     }
 
@@ -622,7 +622,7 @@ class PdlKlientTest {
                 "PRIVATE_PATH_MARKER",
             )
 
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Synlig feilmelding")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=Synlig feilmelding")
         privateMarkører.forEach {
             assertThat(feil.message.orEmpty()).doesNotContain(it)
             assertThat(feil.toString()).doesNotContain(it)
@@ -657,7 +657,7 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<String>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: Fant ikke person klar")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=Fant ikke person klar")
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(deserialiserFeil(body).single().message).isEqualTo("Fant\nikke\tperson\u2028klar")
         assertThat(
@@ -842,7 +842,7 @@ class PdlKlientTest {
         val feil = assertThrows<PdlException> { klient.hent<TestSvarMedPerson>(GRAPHQL, emptyMap()) }
 
         // Assert
-        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=: Fant ikke person")
+        assertThat(feil.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=404, errors=Fant ikke person")
         assertThat(feil.feiltype).isEqualTo(Feiltype.UGYLDIG_RESPONS)
         assertThat(feil.httpStatus).isEqualTo(404)
         assertThat(deserialiserFeil(body)).containsExactly(PdlFeil("Fant ikke person", PdlFeilExtensions("not_found")))
@@ -954,7 +954,7 @@ class PdlKlientTest {
         assertThat(feil.httpStatus).isEqualTo(403)
         assertThat(feil.cause).isNull()
         assertThat(feil.suppressed).isEmpty()
-        assertThat(kopi.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=: melding")
+        assertThat(kopi.message).isEqualTo("Kall mot PDL feilet: feiltype=UGYLDIG_RESPONS, httpStatus=null, errors=melding")
         assertThat(medCause.message).isEqualTo("melding")
         assertThat(medCause.cause).isSameAs(originalFeil)
         assertThat(medCause.httpStatus).isEqualTo(500)

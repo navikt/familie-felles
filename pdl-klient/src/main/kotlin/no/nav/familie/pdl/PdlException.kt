@@ -24,7 +24,7 @@ open class PdlException(
                                 ?.trim()
                                 ?.takeIf(String::isNotBlank)
                         }.takeIf { it.isNotEmpty() }
-                        ?.joinToString("; ", prefix = ", errors=: ")
+                        ?.joinToString("; ", prefix = ", errors=")
                         .orEmpty()
             ),
     )
