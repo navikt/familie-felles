@@ -10,18 +10,26 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import com.github.tomakehurst.wiremock.http.Fault
 import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
+import com.sun.net.httpserver.HttpServer
+import no.nav.familie.felles.klient.http.ApacheRequestFactory.MAKS_FORBINDELSER_PER_TJENESTE
+import org.apache.hc.core5.http.ConnectionRequestTimeoutException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.http.client.HttpClientSettings
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.ClientHttpRequestFactory
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
+import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ApacheRequestFactoryTest {
     private val wireMockServer = WireMockServer(wireMockConfig().dynamicPort())
@@ -121,6 +129,64 @@ class ApacheRequestFactoryTest {
         // Assert
         assertThat(svar).isEqualTo("ok")
         wireMockServer.verify(2, getRequestedFor(urlEqualTo("/ustabil")))
+    }
+
+    @Test
+    fun `skal tillate 64 samtidige kall og gi feil etter connect-timeout når alle forbindelser er opptatt`() {
+        // Arrange
+        val alleKallMottatt = CountDownLatch(MAKS_FORBINDELSER_PER_TJENESTE)
+        val slippSvar = CountDownLatch(1)
+        val serverTråder = Executors.newFixedThreadPool(MAKS_FORBINDELSER_PER_TJENESTE + 1)
+        val klientTråder = Executors.newFixedThreadPool(MAKS_FORBINDELSER_PER_TJENESTE)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = serverTråder
+        server.createContext("/") { exchange ->
+            alleKallMottatt.countDown()
+            slippSvar.await(10, TimeUnit.SECONDS)
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        server.start()
+        val innstillinger = HttpClientSettings.defaults().withConnectTimeout(Duration.ofMillis(200))
+        val restClient =
+            RestClient
+                .builder()
+                .baseUrl("http://127.0.0.1:${server.address.port}")
+                .requestFactory(ApacheRequestFactory.lag(innstillinger))
+                .build()
+
+        try {
+            val kall =
+                (1..MAKS_FORBINDELSER_PER_TJENESTE).map {
+                    klientTråder.submit<HttpStatusCode> {
+                        restClient
+                            .get()
+                            .uri("/")
+                            .retrieve()
+                            .toBodilessEntity()
+                            .statusCode
+                    }
+                }
+            assertThat(alleKallMottatt.await(5, TimeUnit.SECONDS)).isTrue()
+
+            // Act & Assert
+            assertThatThrownBy {
+                restClient
+                    .get()
+                    .uri("/")
+                    .retrieve()
+                    .toBodilessEntity()
+            }.isInstanceOf(ResourceAccessException::class.java)
+                .hasCauseInstanceOf(ConnectionRequestTimeoutException::class.java)
+
+            slippSvar.countDown()
+            assertThat(kall.map { it.get(5, TimeUnit.SECONDS) }).allMatch { it.is2xxSuccessful }
+        } finally {
+            slippSvar.countDown()
+            klientTråder.shutdownNow()
+            server.stop(0)
+            serverTråder.shutdownNow()
+        }
     }
 
     private fun restClient(requestFactory: ClientHttpRequestFactory): RestClient =
