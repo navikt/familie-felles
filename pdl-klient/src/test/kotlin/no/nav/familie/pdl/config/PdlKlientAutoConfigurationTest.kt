@@ -81,9 +81,28 @@ class PdlKlientAutoConfigurationTest {
                 listOf("pdlOboKlient", "pdlHybridKlient", "pdlMaskinKlient").forEach {
                     assertThat(context.beanFactory.getBeanDefinition(it).isPrimary).isFalse()
                 }
-                verify(exactly = 1) { factory.lagOboRestKlient("api://pdl.test.app/.default", any()) }
-                verify(exactly = 1) { factory.lagHybridRestKlient("api://pdl.test.app/.default", any()) }
-                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient("api://pdl.test.app/.default") }
+                verify(exactly = 1) { factory.lagOboRestKlient("api://pdl.test.app/.default", any(), any(), any()) }
+                verify(exactly = 1) { factory.lagHybridRestKlient("api://pdl.test.app/.default", any(), any(), any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient("api://pdl.test.app/.default", any(), any()) }
+            }
+    }
+
+    @Test
+    fun `timeouter fra properties sendes til fabrikken`() {
+        val factory = testFactory()
+        val readTimeout = Duration.ofSeconds(7)
+        val connectTimeout = Duration.ofSeconds(3)
+
+        runner(
+            *gyldigeProperties,
+            "familie.felles.klient.pdl.connect-timeout=3s",
+            "familie.felles.klient.pdl.read-timeout=7s",
+        ).withBean(EntraIDRestClientFactory::class.java, { factory })
+            .run { context ->
+                assertThat(context.startupFailure).isNull()
+                verify(exactly = 1) { factory.lagOboRestKlient(any(), readTimeout, connectTimeout, any()) }
+                verify(exactly = 1) { factory.lagHybridRestKlient(any(), readTimeout, connectTimeout, any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(any(), readTimeout, connectTimeout) }
             }
     }
 
@@ -162,7 +181,7 @@ class PdlKlientAutoConfigurationTest {
                         .apply { headers.contentType = MediaType.APPLICATION_JSON }
                 }.build()
         val factory = testFactory()
-        every { factory.lagMaskinTilMaskinRestKlient(any()) } returns restClient
+        every { factory.lagMaskinTilMaskinRestKlient(any(), any(), any()) } returns restClient
 
         runnerUtenProvider(
             *gyldigeProperties,
@@ -440,9 +459,9 @@ class PdlKlientAutoConfigurationTest {
                 .contains(beanNavn)
                 .hasSize(3)
             assertThat(context.getBeansOfType(PdlKlient::class.java).values).contains(egenKlient)
-            verify(exactly = if (variant == "obo") 0 else 1) { factory.lagOboRestKlient(any(), any()) }
-            verify(exactly = if (variant == "hybrid") 0 else 1) { factory.lagHybridRestKlient(any(), any()) }
-            verify(exactly = if (variant == "maskin") 0 else 1) { factory.lagMaskinTilMaskinRestKlient(any()) }
+            verify(exactly = if (variant == "obo") 0 else 1) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+            verify(exactly = if (variant == "hybrid") 0 else 1) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+            verify(exactly = if (variant == "maskin") 0 else 1) { factory.lagMaskinTilMaskinRestKlient(any(), any(), any()) }
         }
     }
 
@@ -460,12 +479,16 @@ class PdlKlientAutoConfigurationTest {
                 verify(exactly = 1) {
                     factory.lagOboRestKlient(
                         "api://pdl.test.app/.default",
+                        any(),
+                        any(),
                         match { it() == "brukertoken" },
                     )
                 }
                 verify(exactly = 1) {
                     factory.lagHybridRestKlient(
                         "api://pdl.test.app/.default",
+                        any(),
+                        any(),
                         match { it() == "brukertoken" },
                     )
                 }
@@ -482,9 +505,9 @@ class PdlKlientAutoConfigurationTest {
                 assertThat(context.startupFailure).isNull()
                 assertThat(context.getBeansOfType(KlientTokenProvider::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(PdlKlient::class.java).keys).containsExactly("pdlMaskinKlient")
-                verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
-                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any()) }
-                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(any()) }
+                verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(any(), any(), any()) }
             }
     }
 
@@ -525,9 +548,9 @@ class PdlKlientAutoConfigurationTest {
 
     private fun testFactory(): EntraIDRestClientFactory =
         mockk {
-            every { lagOboRestKlient(any(), any()) } returns RestClient.builder().build()
-            every { lagHybridRestKlient(any(), any()) } returns RestClient.builder().build()
-            every { lagMaskinTilMaskinRestKlient(any()) } returns RestClient.builder().build()
+            every { lagOboRestKlient(any(), any(), any(), any()) } returns RestClient.builder().build()
+            every { lagHybridRestKlient(any(), any(), any(), any()) } returns RestClient.builder().build()
+            every { lagMaskinTilMaskinRestKlient(any(), any(), any()) } returns RestClient.builder().build()
         }
 
     private fun ekteFactory(entraIDClient: EntraIDClient): EntraIDRestClientFactory =
@@ -541,9 +564,9 @@ class PdlKlientAutoConfigurationTest {
         factory: EntraIDRestClientFactory,
         scope: String,
     ) {
-        verify(exactly = 1) { factory.lagOboRestKlient(scope, any()) }
-        verify(exactly = 1) { factory.lagHybridRestKlient(scope, any()) }
-        verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(scope) }
+        verify(exactly = 1) { factory.lagOboRestKlient(scope, any(), any(), any()) }
+        verify(exactly = 1) { factory.lagHybridRestKlient(scope, any(), any(), any()) }
+        verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(scope, any(), any()) }
     }
 
     private fun assertMiljoDefaults(

@@ -1,10 +1,10 @@
 package no.nav.familie.valutakurs.config
 
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import no.nav.familie.valutakurs.SDMXRestKlient.Companion.APPLICATION_CONTEXT_SDMX_XML_2_1_GENERIC_DATA
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.MediaType
-import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.http.converter.xml.JacksonXmlHttpMessageConverter
 import org.springframework.web.client.RestClient
 import tools.jackson.dataformat.xml.XmlMapper
@@ -33,7 +33,7 @@ class SDMXValutakursRestKlientConfig {
             }
         return RestClient
             .builder()
-            .requestFactory(SimpleClientHttpRequestFactory())
+            .requestFactory(ApacheRequestFactory.lag())
             .configureMessageConverters { it.addCustomConverter(converter) }
             .build()
     }

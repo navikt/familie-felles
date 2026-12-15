@@ -68,7 +68,7 @@ class SafKlientAutoConfigurationTest {
                 // Assert
                 assertThat(context.startupFailure).isNull()
                 assertThat(context.getBeansOfType(SafOboKlient::class.java)).isEmpty()
-                verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
+                verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
             }
     }
 
@@ -111,9 +111,9 @@ class SafKlientAutoConfigurationTest {
                 assertThat(svar).isEqualTo("svar")
                 server.verify()
 
-                verify(exactly = 1) { factory.lagOboRestKlient(forventetScope, any()) }
-                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any()) }
-                verify(exactly = 0) { factory.lagMaskinTilMaskinRestKlient(any()) }
+                verify(exactly = 1) { factory.lagOboRestKlient(forventetScope, any(), any(), any()) }
+                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 0) { factory.lagMaskinTilMaskinRestKlient(any(), any(), any()) }
             }
     }
 
@@ -140,7 +140,7 @@ class SafKlientAutoConfigurationTest {
                 assertThat(connectTimeout).isEqualTo(Duration.ofSeconds(3))
                 assertThat(readTimeout).isEqualTo(Duration.ofSeconds(7))
             }
-            verify(exactly = 1) { factory.lagOboRestKlient(scope, any()) }
+            verify(exactly = 1) { factory.lagOboRestKlient(scope, Duration.ofSeconds(7), Duration.ofSeconds(3), any()) }
         }
     }
 
@@ -176,7 +176,7 @@ class SafKlientAutoConfigurationTest {
                 assertThat(context.startupFailure).isNull()
                 assertThat(context.getBeansOfType(SafOboKlient::class.java).values).containsExactly(egenKlient)
                 assertThat(context.getBeanNamesForType(SafOboKlient::class.java)).containsExactly("egenKlient")
-                verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
+                verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
             }
     }
 
@@ -287,6 +287,6 @@ class SafKlientAutoConfigurationTest {
 
     private fun mockFactory(restClient: RestClient = create()) =
         mockk<EntraIDRestClientFactory> {
-            every { lagOboRestKlient(any(), any()) } returns restClient
+            every { lagOboRestKlient(any(), any(), any(), any()) } returns restClient
         }
 }

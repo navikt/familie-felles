@@ -1,11 +1,26 @@
 package no.nav.familie.felles.tokenklient.entraid
 
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import no.nav.familie.log.interceptor.ConsumerIdClientInterceptor
 import no.nav.familie.log.interceptor.MdcValuesPropagatingClientInterceptor
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.context.annotation.Import
+import org.springframework.http.client.ClientHttpRequestInterceptor
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
+import java.time.Duration
 
+/**
+ * Lager [RestClient] med Entra ID-token. Klientene bruker Apache HttpClient, se [ApacheRequestFactory].
+ *
+ * Timeout velges i denne rekkefølgen:
+ * 1. `readTimeout` og `connectTimeout` sendt inn til fabrikkmetoden.
+ * 2. `spring.http.clients.read-timeout` og `spring.http.clients.connect-timeout` i appen.
+ * 3. [ApacheRequestFactory.STANDARD_READ_TIMEOUT] og [ApacheRequestFactory.STANDARD_CONNECT_TIMEOUT].
+ *
+ * Øvrige `spring.http.clients.*`-innstillinger, som redirects og SSL-bundle, gjelder også. Motoren er alltid Apache
+ * HttpClient, uavhengig av `spring.http.clients.imperative.factory`.
+ */
 @Component
 @Import(
     EntraIDClient::class,
@@ -16,34 +31,41 @@ class EntraIDRestClientFactory(
     private val entraIDClient: EntraIDClient,
     private val consumerIdClientInterceptor: ConsumerIdClientInterceptor,
     private val mdcValuesPropagatingClientInterceptor: MdcValuesPropagatingClientInterceptor,
+    private val appInnstillinger: HttpClientSettings? = null,
 ) {
-    fun lagMaskinTilMaskinRestKlient(target: String): RestClient =
-        RestClient
-            .builder()
-            .requestInterceptor(consumerIdClientInterceptor)
-            .requestInterceptor(mdcValuesPropagatingClientInterceptor)
-            .requestInterceptor(MaskinTilMaskinTokenInterceptor(entraIDClient, target))
-            .build()
+    fun lagMaskinTilMaskinRestKlient(
+        target: String,
+        readTimeout: Duration? = null,
+        connectTimeout: Duration? = null,
+    ): RestClient = lagRestKlient(MaskinTilMaskinTokenInterceptor(entraIDClient, target), readTimeout, connectTimeout)
 
     fun lagOboRestKlient(
         target: String,
+        readTimeout: Duration? = null,
+        connectTimeout: Duration? = null,
         tokenSupplier: () -> String,
-    ): RestClient =
-        RestClient
-            .builder()
-            .requestInterceptor(consumerIdClientInterceptor)
-            .requestInterceptor(mdcValuesPropagatingClientInterceptor)
-            .requestInterceptor(OboInterceptor(entraIDClient, target, tokenSupplier))
-            .build()
+    ): RestClient = lagRestKlient(OboInterceptor(entraIDClient, target, tokenSupplier), readTimeout, connectTimeout)
 
     fun lagHybridRestKlient(
         target: String,
+        readTimeout: Duration? = null,
+        connectTimeout: Duration? = null,
         tokenSupplier: () -> String?,
+    ): RestClient = lagRestKlient(MaskinTilMaskinEllerOboInterceptor(entraIDClient, target, tokenSupplier), readTimeout, connectTimeout)
+
+    private fun lagRestKlient(
+        tokenInterceptor: ClientHttpRequestInterceptor,
+        readTimeout: Duration?,
+        connectTimeout: Duration?,
     ): RestClient =
         RestClient
             .builder()
-            .requestInterceptor(consumerIdClientInterceptor)
+            .requestFactory(
+                ApacheRequestFactory.lag(
+                    HttpClientSettings.defaults().withTimeouts(connectTimeout, readTimeout).orElse(appInnstillinger),
+                ),
+            ).requestInterceptor(consumerIdClientInterceptor)
             .requestInterceptor(mdcValuesPropagatingClientInterceptor)
-            .requestInterceptor(MaskinTilMaskinEllerOboInterceptor(entraIDClient, target, tokenSupplier))
+            .requestInterceptor(tokenInterceptor)
             .build()
 }

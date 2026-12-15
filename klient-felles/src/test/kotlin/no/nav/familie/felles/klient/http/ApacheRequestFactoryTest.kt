@@ -1,0 +1,132 @@
+package no.nav.familie.felles.klient.http
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.matching
+import com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
+import com.github.tomakehurst.wiremock.http.Fault
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.boot.http.client.HttpClientSettings
+import org.springframework.http.client.ClientHttpRequestFactory
+import org.springframework.web.client.HttpServerErrorException
+import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClient
+import java.net.SocketTimeoutException
+import java.time.Duration
+
+class ApacheRequestFactoryTest {
+    private val wireMockServer = WireMockServer(wireMockConfig().dynamicPort())
+
+    @BeforeEach
+    fun setUp() {
+        wireMockServer.start()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        wireMockServer.stop()
+    }
+
+    @Test
+    fun `skal sende kall med Apache HttpClient`() {
+        // Arrange
+        wireMockServer.stubFor(get(urlEqualTo("/ping")).willReturn(aResponse().withBody("pong")))
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act
+        val svar =
+            restClient
+                .get()
+                .uri("/ping")
+                .retrieve()
+                .body(String::class.java)
+
+        // Assert
+        assertThat(svar).isEqualTo("pong")
+        wireMockServer.verify(
+            getRequestedFor(urlEqualTo("/ping")).withHeader("User-Agent", matching("Apache-HttpClient/.*")),
+        )
+    }
+
+    @Test
+    fun `skal gi timeout når svaret tar lengre tid enn read-timeout`() {
+        // Arrange
+        wireMockServer.stubFor(get(urlEqualTo("/treg")).willReturn(aResponse().withFixedDelay(1_000)))
+        val innstillinger = HttpClientSettings.defaults().withReadTimeout(Duration.ofMillis(100))
+        val restClient = restClient(ApacheRequestFactory.lag(innstillinger))
+
+        // Act & Assert
+        assertThatThrownBy {
+            restClient
+                .get()
+                .uri("/treg")
+                .retrieve()
+                .toBodilessEntity()
+        }.isInstanceOf(ResourceAccessException::class.java)
+            .hasCauseInstanceOf(SocketTimeoutException::class.java)
+    }
+
+    @Test
+    fun `skal ikke prøve på nytt ved 503`() {
+        // Arrange
+        wireMockServer.stubFor(get(urlEqualTo("/utilgjengelig")).willReturn(serviceUnavailable()))
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act & Assert
+        assertThatThrownBy {
+            restClient
+                .get()
+                .uri("/utilgjengelig")
+                .retrieve()
+                .toBodilessEntity()
+        }.isInstanceOf(HttpServerErrorException.ServiceUnavailable::class.java)
+        wireMockServer.verify(1, getRequestedFor(urlEqualTo("/utilgjengelig")))
+    }
+
+    @Test
+    fun `skal prøve GET på nytt når forbindelsen brytes`() {
+        // Arrange
+        wireMockServer.stubFor(
+            get(urlEqualTo("/ustabil"))
+                .inScenario("ustabil")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
+                .willSetStateTo("stabil"),
+        )
+        wireMockServer.stubFor(
+            get(urlEqualTo("/ustabil"))
+                .inScenario("ustabil")
+                .whenScenarioStateIs("stabil")
+                .willReturn(aResponse().withBody("ok")),
+        )
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act
+        val svar =
+            restClient
+                .get()
+                .uri("/ustabil")
+                .retrieve()
+                .body(String::class.java)
+
+        // Assert
+        assertThat(svar).isEqualTo("ok")
+        wireMockServer.verify(2, getRequestedFor(urlEqualTo("/ustabil")))
+    }
+
+    private fun restClient(requestFactory: ClientHttpRequestFactory): RestClient =
+        RestClient
+            .builder()
+            .baseUrl(wireMockServer.baseUrl())
+            .requestFactory(requestFactory)
+            .build()
+}

@@ -1,5 +1,6 @@
 package no.nav.familie.felles.tokenklient.entraid
 
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import no.nav.familie.felles.tokenklient.TokenHenter
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
@@ -10,7 +11,7 @@ class EntraIDClient(
     @param:Value("\${NAIS_TOKEN_ENDPOINT}") private val tokenEndpoint: String,
     @param:Value("\${NAIS_TOKEN_EXCHANGE_ENDPOINT}") private val tokenExchangeEndpoint: String,
 ) {
-    private val restClient: RestClient = RestClient.create()
+    private val restClient: RestClient = RestClient.builder().requestFactory(ApacheRequestFactory.lag()).build()
 
     fun hentMaskinTilMaskinToken(scope: String): String {
         val body =

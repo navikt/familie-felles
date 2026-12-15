@@ -13,10 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.client.JdkClientHttpRequestFactory
-import org.springframework.web.client.RestClient
 import java.net.URI
-import java.net.http.HttpClient
 
 @AutoConfiguration
 @ConditionalOnProperty(
@@ -39,12 +36,14 @@ class OppgaveKlientAutoConfiguration(
         OppgaveOboKlient(
             url = url(),
             restClient =
-                konfigurerRestClient(
-                    entraIDRestClientFactory.lagOboRestKlient(scope()) {
-                        klientTokenProvider.hentToken()?.takeIf(String::isNotBlank)
-                            ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot Oppgave")
-                    },
-                ),
+                entraIDRestClientFactory.lagOboRestKlient(
+                    scope(),
+                    readTimeout = oppgaveKlientProperties.readTimeout,
+                    connectTimeout = oppgaveKlientProperties.connectTimeout,
+                ) {
+                    klientTokenProvider.hentToken()?.takeIf(String::isNotBlank)
+                        ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot Oppgave")
+                },
             retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
@@ -55,9 +54,11 @@ class OppgaveKlientAutoConfiguration(
         OppgaveHybridKlient(
             url = url(),
             restClient =
-                konfigurerRestClient(
-                    entraIDRestClientFactory.lagHybridRestKlient(scope()) { klientTokenProvider.hentToken() },
-                ),
+                entraIDRestClientFactory.lagHybridRestKlient(
+                    scope(),
+                    readTimeout = oppgaveKlientProperties.readTimeout,
+                    connectTimeout = oppgaveKlientProperties.connectTimeout,
+                ) { klientTokenProvider.hentToken() },
             retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
@@ -66,26 +67,16 @@ class OppgaveKlientAutoConfiguration(
     fun oppgaveMaskinKlient(): OppgaveMaskinKlient =
         OppgaveMaskinKlient(
             url = url(),
-            restClient = konfigurerRestClient(entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(scope())),
+            restClient =
+                entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(
+                    scope(),
+                    readTimeout = oppgaveKlientProperties.readTimeout,
+                    connectTimeout = oppgaveKlientProperties.connectTimeout,
+                ),
             retryKlientProperties = oppgaveKlientProperties.retry,
         )
 
     private fun url(): URI = URI.create(oppgaveKlientProperties.hentUrl(fellesKlientProperties.miljo))
 
     private fun scope(): String = oppgaveKlientProperties.hentScope(fellesKlientProperties.miljo)
-
-    private fun konfigurerRestClient(restClient: RestClient): RestClient =
-        restClient
-            .mutate()
-            .requestFactory(
-                JdkClientHttpRequestFactory(
-                    HttpClient
-                        .newBuilder()
-                        .connectTimeout(oppgaveKlientProperties.connectTimeout)
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build(),
-                ).apply {
-                    setReadTimeout(oppgaveKlientProperties.readTimeout)
-                },
-            ).build()
 }

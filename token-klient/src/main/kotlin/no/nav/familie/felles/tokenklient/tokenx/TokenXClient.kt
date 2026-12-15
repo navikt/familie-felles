@@ -1,5 +1,6 @@
 package no.nav.familie.felles.tokenklient.tokenx
 
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import no.nav.familie.felles.tokenklient.TokenHenter
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
@@ -9,7 +10,7 @@ import org.springframework.web.client.RestClient
 class TokenXClient(
     @param:Value("\${NAIS_TOKEN_EXCHANGE_ENDPOINT}") private val tokenEndpoint: String,
 ) {
-    private val restClient = RestClient.create()
+    private val restClient = RestClient.builder().requestFactory(ApacheRequestFactory.lag()).build()
 
     fun hentToken(
         scope: String,

@@ -125,7 +125,8 @@ Properties under `familie.felles.klient.oppdrag`:
 | `retry.max-retries`       | `2`              | Antall nye forsøk etter første kall.                                            |
 | `retry.delay`             | `100ms`          | Ventetid før første nye forsøk. Dobles for hvert forsøk etter det, med jitter.  |
 
-Uten miljø må `scope` settes. Klientene følger ikke redirects.
+Uten miljø må `scope` settes. Klientene bruker Apache HttpClient fra `ApacheRequestFactory` i `klient-felles`. De følger
+redirects innenfor samme vert, men ikke til en annen vert, fordi kallene har token.
 
 Konsumentappen må ha outbound-regel til `familie-oppdrag-backend` i namespace `teamfamilie`, og familie-oppdrag-backend
 må ha inbound-regel for appen.
