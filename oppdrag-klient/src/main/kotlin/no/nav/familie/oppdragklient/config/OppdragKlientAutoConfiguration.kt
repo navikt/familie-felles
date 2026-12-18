@@ -14,10 +14,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 import java.net.URI
-import java.net.http.HttpClient
 import java.time.Duration
 
 @AutoConfiguration
@@ -61,35 +59,16 @@ class OppdragKlientAutoConfiguration(
         klientTokenProvider: KlientTokenProvider,
         readTimeout: Duration,
     ): RestClient =
-        konfigurerRestClient(
-            entraIDRestClientFactory.lagHybridRestKlient(scope()) { klientTokenProvider.hentToken() },
-            readTimeout,
-        )
+        entraIDRestClientFactory.lagHybridRestKlient(scope(), readTimeout, properties.connectTimeout) {
+            klientTokenProvider.hentToken()
+        }
 
     private fun maskin(readTimeout: Duration): RestClient =
-        konfigurerRestClient(entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(scope()), readTimeout)
+        entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(scope(), readTimeout, properties.connectTimeout)
 
     private fun url(): URI = URI.create(properties.hentUrl())
 
     private fun scope(): String = properties.hentScope(fellesKlientProperties.miljo)
 
     private fun fagsystem(): String = properties.hentFagsystem()
-
-    private fun konfigurerRestClient(
-        restClient: RestClient,
-        readTimeout: Duration,
-    ): RestClient =
-        restClient
-            .mutate()
-            .requestFactory(
-                JdkClientHttpRequestFactory(
-                    HttpClient
-                        .newBuilder()
-                        .connectTimeout(properties.connectTimeout)
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build(),
-                ).apply {
-                    setReadTimeout(readTimeout)
-                },
-            ).build()
 }

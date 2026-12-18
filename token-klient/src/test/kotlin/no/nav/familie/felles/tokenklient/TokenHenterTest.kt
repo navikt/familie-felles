@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import com.github.tomakehurst.wiremock.http.Fault
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterAll
@@ -100,7 +101,7 @@ class TokenHenterTest {
 
     private fun hentToken(): String =
         TokenHenter.hentToken(
-            restClient = RestClient.create(),
+            restClient = RestClient.builder().requestFactory(ApacheRequestFactory.lag()).build(),
             tokenEndpoint = "${wireMockServer.baseUrl()}/token",
             body = mapOf("identity_provider" to "entra_id"),
         )
