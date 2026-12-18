@@ -44,7 +44,8 @@ familie:
 | `familie.felles.klient.oppgave.read-timeout`    | Nei                                     | Standard 10 sekunder. Mellom 1 ms og `Int.MAX_VALUE` ms.                                 |
 
 Uten miljø må både URL og scope settes. Klienten bruker Apache HttpClient fra `ApacheRequestFactory` i `klient-felles`
-og støtter PATCH. Den følger redirects innenfor samme vert, men ikke til en annen vert, fordi kallet har token.
+og støtter PATCH. Den følger ikke redirects, med mindre appen setter `spring.http.clients.redirects`, og lagrer ikke
+cookies.
 Bruk HTTPS i produksjon og en baseadresse uten query, fragment eller brukerinformasjon.
 
 Klienten henter token gjennom `token-klient`. Appen trenger derfor miljøvariablene `NAIS_TOKEN_ENDPOINT` og
@@ -266,8 +267,9 @@ logging:
 Søk sender filterverdier i query-parametere. Klienten bruker en verdifri URI-mal i Spring-observasjoner, men
 instrumentering kan fortsatt registrere hele URL-en. Rens eller deaktiver sensitive attributter som `url.full`,
 `url.query` og `http.url`, samt body-, header- og exception-opptak i APM, proxy- og transportlogger.
-Ikke slå på DEBUG for `org.apache.hc.client5.http.wire` eller `org.apache.hc.client5.http.headers`, som logger headere
-og innhold. Tokenendepunktets trafikk må også beskyttes mot sensitiv logging.
+Hold hele `org.apache.hc.client5.http` på INFO eller høyere. På DEBUG logger Apache hele URL-en med query, og
+`org.apache.hc.client5.http.wire` og `org.apache.hc.client5.http.headers` logger headere og innhold, inkludert token.
+Tokenendepunktets trafikk må også beskyttes mot sensitiv logging.
 Bruk operasjonsnavn, rutemal, status og varighet i telemetri, ikke faktisk URL, query eller oppgaveinnhold.
 
 `uriForLogging` gir en URI uten query, fragment og brukerinformasjon:

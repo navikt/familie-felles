@@ -126,7 +126,7 @@ Properties under `familie.felles.klient.oppdrag`:
 | `retry.delay`             | `100ms`          | Ventetid før første nye forsøk. Dobles for hvert forsøk etter det, med jitter.  |
 
 Uten miljø må `scope` settes. Klientene bruker Apache HttpClient fra `ApacheRequestFactory` i `klient-felles`. De følger
-redirects innenfor samme vert, men ikke til en annen vert, fordi kallene har token.
+ikke redirects, med mindre appen setter `spring.http.clients.redirects`, og lagrer ikke cookies.
 
 Konsumentappen må ha outbound-regel til `familie-oppdrag-backend` i namespace `teamfamilie`, og familie-oppdrag-backend
 må ha inbound-regel for appen.
@@ -161,12 +161,16 @@ stacktrace bare til `secureLogger`. Tokens, passord og nøkler skal aldri logges
 med `toString()`. Det gjelder også tokenklientens OBO-kall, der brukertokenet er en del av bodyen. Kontrakt-DTO-ene som
 `Utbetalingsoppdrag` og `PerioderForBehandling` inneholder personidenter og maskerer dem ikke i `toString()`.
 
+Hold også `org.apache.hc.client5.http` på INFO eller høyere. På DEBUG logger Apache hele URL-en, og
+`org.apache.hc.client5.http.wire` og `org.apache.hc.client5.http.headers` logger headere og body, inkludert token.
+
 ```yaml
 logging:
   level:
     org.springframework.web.client: INFO
     org.springframework.web.client.DefaultRestClient: INFO
     org.springframework.http: INFO
+    org.apache.hc.client5.http: INFO
 ```
 
 URL-ene inneholder orgnr, tssnr og fagsystem, men ikke personidenter. Forretningsmetrikker og alarmer hører hjemme i

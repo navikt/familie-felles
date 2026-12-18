@@ -118,6 +118,21 @@ class EntraIDRestClientFactoryTest {
     }
 
     @Test
+    fun `skal kunne mocke fabrikkmetodene uten timeout som før`() {
+        // Arrange
+        val fabrikk = mockk<EntraIDRestClientFactory>()
+        val restKlient = mockk<RestClient>()
+        every { fabrikk.lagMaskinTilMaskinRestKlient(any()) } returns restKlient
+        every { fabrikk.lagOboRestKlient(any(), any()) } returns restKlient
+        every { fabrikk.lagHybridRestKlient(any(), any()) } returns restKlient
+
+        // Act & Assert
+        assertThat(fabrikk.lagMaskinTilMaskinRestKlient(TARGET)).isSameAs(restKlient)
+        assertThat(fabrikk.lagOboRestKlient(TARGET) { "bruker-token" }).isSameAs(restKlient)
+        assertThat(fabrikk.lagHybridRestKlient(TARGET) { null }).isSameAs(restKlient)
+    }
+
+    @Test
     fun `skal sende kall med Apache HttpClient og token`() {
         // Arrange
         every { entraIDClient.hentMaskinTilMaskinToken(TARGET) } returns "m2m-token"

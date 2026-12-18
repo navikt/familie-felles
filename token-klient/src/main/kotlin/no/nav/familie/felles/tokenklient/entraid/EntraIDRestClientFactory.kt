@@ -18,8 +18,11 @@ import java.time.Duration
  * 2. `spring.http.clients.read-timeout` og `spring.http.clients.connect-timeout` i appen.
  * 3. [ApacheRequestFactory.STANDARD_READ_TIMEOUT] og [ApacheRequestFactory.STANDARD_CONNECT_TIMEOUT].
  *
- * Øvrige `spring.http.clients.*`-innstillinger, som redirects og SSL-bundle, gjelder også. Motoren er alltid Apache
- * HttpClient, uavhengig av `spring.http.clients.imperative.factory`.
+ * Øvrige `spring.http.clients.*`-innstillinger, som redirects og SSL-bundle, gjelder også. Uten
+ * `spring.http.clients.redirects` følger klientene ikke redirects. Motoren er alltid Apache HttpClient, uavhengig av
+ * `spring.http.clients.imperative.factory`.
+ *
+ * Metodene uten `readTimeout` er beholdt fra før timeout kunne sendes inn, slik at eksisterende kall og mocks virker.
  */
 @Component
 @Import(
@@ -33,22 +36,34 @@ class EntraIDRestClientFactory(
     private val mdcValuesPropagatingClientInterceptor: MdcValuesPropagatingClientInterceptor,
     private val appInnstillinger: HttpClientSettings? = null,
 ) {
+    fun lagMaskinTilMaskinRestKlient(target: String): RestClient = lagMaskinTilMaskinRestKlient(target, readTimeout = null)
+
     fun lagMaskinTilMaskinRestKlient(
         target: String,
-        readTimeout: Duration? = null,
+        readTimeout: Duration?,
         connectTimeout: Duration? = null,
     ): RestClient = lagRestKlient(MaskinTilMaskinTokenInterceptor(entraIDClient, target), readTimeout, connectTimeout)
 
     fun lagOboRestKlient(
         target: String,
-        readTimeout: Duration? = null,
+        tokenSupplier: () -> String,
+    ): RestClient = lagOboRestKlient(target, readTimeout = null, tokenSupplier = tokenSupplier)
+
+    fun lagOboRestKlient(
+        target: String,
+        readTimeout: Duration?,
         connectTimeout: Duration? = null,
         tokenSupplier: () -> String,
     ): RestClient = lagRestKlient(OboInterceptor(entraIDClient, target, tokenSupplier), readTimeout, connectTimeout)
 
     fun lagHybridRestKlient(
         target: String,
-        readTimeout: Duration? = null,
+        tokenSupplier: () -> String?,
+    ): RestClient = lagHybridRestKlient(target, readTimeout = null, tokenSupplier = tokenSupplier)
+
+    fun lagHybridRestKlient(
+        target: String,
+        readTimeout: Duration?,
         connectTimeout: Duration? = null,
         tokenSupplier: () -> String?,
     ): RestClient = lagRestKlient(MaskinTilMaskinEllerOboInterceptor(entraIDClient, target, tokenSupplier), readTimeout, connectTimeout)

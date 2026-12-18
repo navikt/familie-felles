@@ -5,7 +5,10 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.matching
+import com.github.tomakehurst.wiremock.client.WireMock.put
+import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable
+import com.github.tomakehurst.wiremock.client.WireMock.temporaryRedirect
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import com.github.tomakehurst.wiremock.http.Fault
@@ -19,6 +22,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.http.client.HttpClientSettings
+import org.springframework.boot.http.client.HttpRedirects
+import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.ClientHttpRequestFactory
 import org.springframework.web.client.HttpServerErrorException
@@ -129,6 +134,100 @@ class ApacheRequestFactoryTest {
         // Assert
         assertThat(svar).isEqualTo("ok")
         wireMockServer.verify(2, getRequestedFor(urlEqualTo("/ustabil")))
+    }
+
+    @Test
+    fun `skal ikke prøve PUT på nytt når forbindelsen brytes`() {
+        // Arrange
+        wireMockServer.stubFor(
+            put(urlEqualTo("/ustabil"))
+                .inScenario("ustabil")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
+                .willSetStateTo("stabil"),
+        )
+        wireMockServer.stubFor(
+            put(urlEqualTo("/ustabil"))
+                .inScenario("ustabil")
+                .whenScenarioStateIs("stabil")
+                .willReturn(aResponse().withBody("ok")),
+        )
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act & Assert
+        assertThatThrownBy {
+            restClient
+                .put()
+                .uri("/ustabil")
+                .retrieve()
+                .toBodilessEntity()
+        }.isInstanceOf(ResourceAccessException::class.java)
+        wireMockServer.verify(1, putRequestedFor(urlEqualTo("/ustabil")))
+    }
+
+    @Test
+    fun `skal ikke følge redirects som standard`() {
+        // Arrange
+        wireMockServer.stubFor(get(urlEqualTo("/gammel")).willReturn(temporaryRedirect("/ny")))
+        wireMockServer.stubFor(get(urlEqualTo("/ny")).willReturn(aResponse().withBody("ny")))
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act
+        val svar =
+            restClient
+                .get()
+                .uri("/gammel")
+                .retrieve()
+                .toBodilessEntity()
+
+        // Assert
+        assertThat(svar.statusCode).isEqualTo(HttpStatus.FOUND)
+        wireMockServer.verify(0, getRequestedFor(urlEqualTo("/ny")))
+    }
+
+    @Test
+    fun `skal følge redirects når innstillingene sier det`() {
+        // Arrange
+        wireMockServer.stubFor(get(urlEqualTo("/gammel")).willReturn(temporaryRedirect("/ny")))
+        wireMockServer.stubFor(get(urlEqualTo("/ny")).willReturn(aResponse().withBody("ny")))
+        val innstillinger = HttpClientSettings.defaults().withRedirects(HttpRedirects.FOLLOW)
+        val restClient = restClient(ApacheRequestFactory.lag(innstillinger))
+
+        // Act
+        val svar =
+            restClient
+                .get()
+                .uri("/gammel")
+                .retrieve()
+                .body(String::class.java)
+
+        // Assert
+        assertThat(svar).isEqualTo("ny")
+    }
+
+    @Test
+    fun `skal ikke sende med cookies fra tidligere svar`() {
+        // Arrange
+        wireMockServer.stubFor(
+            get(urlEqualTo("/forste")).willReturn(aResponse().withHeader("Set-Cookie", "sesjon=hemmelig; Path=/")),
+        )
+        wireMockServer.stubFor(get(urlEqualTo("/andre")).willReturn(aResponse()))
+        val restClient = restClient(ApacheRequestFactory.lag())
+
+        // Act
+        restClient
+            .get()
+            .uri("/forste")
+            .retrieve()
+            .toBodilessEntity()
+        restClient
+            .get()
+            .uri("/andre")
+            .retrieve()
+            .toBodilessEntity()
+
+        // Assert
+        wireMockServer.verify(getRequestedFor(urlEqualTo("/andre")).withoutHeader("Cookie"))
     }
 
     @Test
