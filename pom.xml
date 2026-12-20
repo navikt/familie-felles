@@ -22,12 +22,12 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <kontrakter.version>4.0_20261127113057_46c44cb</kontrakter.version>
+        <kontrakter.version>4.0_20261214141250_5665444</kontrakter.version>
         <kotest.version>6.2.7</kotest.version>
-        <kotlin.version>2.4.21</kotlin.version>
-        <mockk.version>1.14.12</mockk.version>
-        <nav.security.token.version>7.1.0</nav.security.token.version>
-        <wiremock.version>3.13.2</wiremock.version>        
+        <kotlin.version>2.5.0</kotlin.version>
+        <mockk.version>1.14.13</mockk.version>
+        <nav.security.token.version>7.1.8</nav.security.token.version>
+        <wiremock.version>3.13.3</wiremock.version>        
     </properties>
 
     <modules>
@@ -95,7 +95,7 @@
             <dependency>
                 <groupId>org.apache.httpcomponents.client5</groupId>
                 <artifactId>httpclient5</artifactId>
-                <version>5.6.5</version>
+                <version>5.7</version>
             </dependency>
             <dependency>
                 <groupId>io.mockk</groupId>
@@ -106,7 +106,7 @@
             <dependency>
                 <groupId>com.nimbusds</groupId>
                 <artifactId>oauth2-oidc-sdk</artifactId>
-                <version>11.39</version>
+                <version>11.39.1</version>
             </dependency>
 
             <dependency>
@@ -302,7 +302,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.6.1</version>
+                    <version>3.7.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -315,7 +315,7 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>flatten-maven-plugin</artifactId>
-                    <version>1.10.0</version>
+                    <version>1.10.1</version>
                 </plugin>
             </plugins>
         </pluginManagement>
