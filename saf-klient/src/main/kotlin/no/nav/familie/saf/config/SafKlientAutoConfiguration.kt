@@ -11,10 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.client.JdkClientHttpRequestFactory
-import org.springframework.web.client.RestClient
 import java.net.URI
-import java.net.http.HttpClient
 
 @AutoConfiguration
 @ConditionalOnProperty(
@@ -38,26 +35,13 @@ class SafKlientAutoConfiguration(
             url = URI.create(safKlientProperties.hentUrl(fellesKlientProperties.miljo)),
             retry = safKlientProperties.retry,
             restClient =
-                konfigurerRestClient(
-                    entraIDRestClientFactory.lagOboRestKlient(safKlientProperties.hentScope(fellesKlientProperties.miljo)) {
-                        klientTokenProvider.hentToken()
-                            ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot Saf")
-                    },
-                ),
-        )
-
-    private fun konfigurerRestClient(restClient: RestClient): RestClient =
-        restClient
-            .mutate()
-            .requestFactory(
-                JdkClientHttpRequestFactory(
-                    HttpClient
-                        .newBuilder()
-                        .connectTimeout(safKlientProperties.connectTimeout)
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build(),
-                ).apply {
-                    setReadTimeout(safKlientProperties.readTimeout)
+                entraIDRestClientFactory.lagOboRestKlient(
+                    safKlientProperties.hentScope(fellesKlientProperties.miljo),
+                    readTimeout = safKlientProperties.readTimeout,
+                    connectTimeout = safKlientProperties.connectTimeout,
+                ) {
+                    klientTokenProvider.hentToken()
+                        ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot Saf")
                 },
-            ).build()
+        )
 }

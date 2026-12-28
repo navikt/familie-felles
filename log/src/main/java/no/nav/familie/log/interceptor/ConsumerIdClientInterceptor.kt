@@ -18,7 +18,7 @@ class ConsumerIdClientInterceptor(
         body: ByteArray,
         execution: ClientHttpRequestExecution,
     ): ClientHttpResponse {
-        request.headers.add(NavHttpHeaders.NAV_CONSUMER_ID.asString(), if (!serviceUser.isBlank()) serviceUser else appName)
+        request.headers.add(NavHttpHeaders.NAV_CONSUMER_ID.asString(), if (serviceUser.isNotBlank()) serviceUser else appName)
         return execution.execute(request, body)
     }
 }

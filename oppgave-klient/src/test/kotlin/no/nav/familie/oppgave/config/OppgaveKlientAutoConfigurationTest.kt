@@ -8,6 +8,7 @@ import io.mockk.verify
 import no.nav.familie.felles.klient.KlientMiljø.PREPROD
 import no.nav.familie.felles.klient.KlientProperties
 import no.nav.familie.felles.klient.KlientTokenProvider
+import no.nav.familie.felles.klient.http.ApacheRequestFactory
 import no.nav.familie.felles.tokenklient.entraid.EntraIDRestClientFactory
 import no.nav.familie.oppgave.OppgaveException
 import no.nav.familie.oppgave.OppgaveHybridKlient
@@ -41,8 +42,8 @@ class OppgaveKlientAutoConfigurationTest {
         // Arrange
         val oboTokenSupplier = slot<() -> String>()
         val hybridTokenSupplier = slot<() -> String?>()
-        every { factory.lagOboRestKlient(any(), capture(oboTokenSupplier)) } returns restClient
-        every { factory.lagHybridRestKlient(any(), capture(hybridTokenSupplier)) } returns restClient
+        every { factory.lagOboRestKlient(any(), any(), any(), capture(oboTokenSupplier)) } returns restClient
+        every { factory.lagHybridRestKlient(any(), any(), any(), capture(hybridTokenSupplier)) } returns restClient
         val token = "token-fra-provider"
 
         // Act
@@ -59,9 +60,9 @@ class OppgaveKlientAutoConfigurationTest {
                 listOf("oppgaveOboKlient", "oppgaveHybridKlient", "oppgaveMaskinKlient").forEach { name ->
                     assertThat(context.beanFactory.getBeanDefinition(name).isPrimary).isFalse()
                 }
-                verify(exactly = 1) { factory.lagOboRestKlient(SCOPE, any()) }
-                verify(exactly = 1) { factory.lagHybridRestKlient(SCOPE, any()) }
-                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE) }
+                verify(exactly = 1) { factory.lagOboRestKlient(SCOPE, any(), any(), any()) }
+                verify(exactly = 1) { factory.lagHybridRestKlient(SCOPE, any(), any(), any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, any(), any()) }
                 assertThat(oboTokenSupplier.captured.invoke()).isEqualTo(token)
                 assertThat(hybridTokenSupplier.captured.invoke()).isEqualTo(token)
             }
@@ -77,9 +78,32 @@ class OppgaveKlientAutoConfigurationTest {
             assertThat(context.getBeansOfType(OppgaveOboKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(OppgaveHybridKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(OppgaveMaskinKlient::class.java).keys).containsExactly("oppgaveMaskinKlient")
-            verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
-            verify(exactly = 0) { factory.lagHybridRestKlient(any(), any()) }
-            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE) }
+            verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+            verify(exactly = 0) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, any(), any()) }
+        }
+    }
+
+    @Test
+    fun `timeouter fra properties sendes til fabrikken`() {
+        // Arrange
+        val runner =
+            applicationContextRunner()
+                .withBean(KlientTokenProvider::class.java, { KlientTokenProvider { "token" } })
+                .withPropertyValues(
+                    "familie.felles.klient.oppgave.connect-timeout=3s",
+                    "familie.felles.klient.oppgave.read-timeout=7s",
+                )
+        val readTimeout = Duration.ofSeconds(7)
+        val connectTimeout = Duration.ofSeconds(3)
+
+        // Act
+        runner.run { context ->
+            // Assert
+            assertThat(context.startupFailure).isNull()
+            verify(exactly = 1) { factory.lagOboRestKlient(SCOPE, readTimeout, connectTimeout, any()) }
+            verify(exactly = 1) { factory.lagHybridRestKlient(SCOPE, readTimeout, connectTimeout, any()) }
+            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, readTimeout, connectTimeout) }
         }
     }
 
@@ -226,9 +250,9 @@ class OppgaveKlientAutoConfigurationTest {
                 assertThat(context.getBean<OppgaveOboKlient>()).isSameAs(oboKlient)
                 assertThat(context.getBean<OppgaveHybridKlient>()).isSameAs(hybridKlient)
                 assertThat(context.getBean<OppgaveMaskinKlient>()).isSameAs(maskinKlient)
-                verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
-                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any()) }
-                verify(exactly = 0) { factory.lagMaskinTilMaskinRestKlient(any()) }
+                verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 0) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 0) { factory.lagMaskinTilMaskinRestKlient(any(), any(), any()) }
             }
     }
 
@@ -238,7 +262,7 @@ class OppgaveKlientAutoConfigurationTest {
     fun `oboKlient skal avvise kall uten token`(token: String?) {
         // Arrange
         val tokenSupplier = slot<() -> String>()
-        every { factory.lagOboRestKlient(any(), capture(tokenSupplier)) } returns restClient
+        every { factory.lagOboRestKlient(any(), any(), any(), capture(tokenSupplier)) } returns restClient
         val autoConfiguration =
             OppgaveKlientAutoConfiguration(
                 OppgaveKlientProperties(),
@@ -266,15 +290,15 @@ class OppgaveKlientAutoConfigurationTest {
 
     private fun mockFactory() =
         mockk<EntraIDRestClientFactory> {
-            every { lagOboRestKlient(any(), any()) } returns restClient
-            every { lagHybridRestKlient(any(), any()) } returns restClient
-            every { lagMaskinTilMaskinRestKlient(any()) } returns restClient
+            every { lagOboRestKlient(any(), any(), any(), any()) } returns restClient
+            every { lagHybridRestKlient(any(), any(), any(), any()) } returns restClient
+            every { lagMaskinTilMaskinRestKlient(any(), any(), any()) } returns restClient
         }
 
     private companion object {
         const val SCOPE = "api://dev-fss.oppgavehandtering.oppgave/.default"
         val url: URI = URI.create("https://oppgave.test")
-        val restClient: RestClient = RestClient.builder().build()
+        val restClient: RestClient = RestClient.builder().requestFactory(ApacheRequestFactory.lag()).build()
     }
 }
 

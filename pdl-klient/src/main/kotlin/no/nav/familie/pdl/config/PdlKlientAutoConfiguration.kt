@@ -13,8 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.client.SimpleClientHttpRequestFactory
-import org.springframework.web.client.RestClient
 import java.net.URI
 
 @AutoConfiguration
@@ -40,12 +38,14 @@ class PdlKlientAutoConfiguration(
             behandlingsnummer = pdlKlientProperties.behandlingsnummer,
             retry = pdlKlientProperties.retry,
             restClient =
-                konfigurerRestClient(
-                    entraIDRestClientFactory.lagOboRestKlient(scope()) {
-                        klientTokenProvider.hentToken()
-                            ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot PDL")
-                    },
-                ),
+                entraIDRestClientFactory.lagOboRestKlient(
+                    scope(),
+                    readTimeout = pdlKlientProperties.readTimeout,
+                    connectTimeout = pdlKlientProperties.connectTimeout,
+                ) {
+                    klientTokenProvider.hentToken()
+                        ?: throw IllegalStateException("Mangler brukertoken for OBO-kall mot PDL")
+                },
         )
 
     @Bean
@@ -57,9 +57,11 @@ class PdlKlientAutoConfiguration(
             behandlingsnummer = pdlKlientProperties.behandlingsnummer,
             retry = pdlKlientProperties.retry,
             restClient =
-                konfigurerRestClient(
-                    entraIDRestClientFactory.lagHybridRestKlient(scope()) { klientTokenProvider.hentToken() },
-                ),
+                entraIDRestClientFactory.lagHybridRestKlient(
+                    scope(),
+                    readTimeout = pdlKlientProperties.readTimeout,
+                    connectTimeout = pdlKlientProperties.connectTimeout,
+                ) { klientTokenProvider.hentToken() },
         )
 
     @Bean
@@ -69,20 +71,15 @@ class PdlKlientAutoConfiguration(
             url = url(),
             behandlingsnummer = pdlKlientProperties.behandlingsnummer,
             retry = pdlKlientProperties.retry,
-            restClient = konfigurerRestClient(entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(scope())),
+            restClient =
+                entraIDRestClientFactory.lagMaskinTilMaskinRestKlient(
+                    scope(),
+                    readTimeout = pdlKlientProperties.readTimeout,
+                    connectTimeout = pdlKlientProperties.connectTimeout,
+                ),
         )
 
     private fun url(): URI = URI.create(pdlKlientProperties.hentUrl(fellesKlientProperties.miljo))
 
     private fun scope(): String = pdlKlientProperties.hentScope(fellesKlientProperties.miljo)
-
-    private fun konfigurerRestClient(restClient: RestClient): RestClient =
-        restClient
-            .mutate()
-            .requestFactory(
-                SimpleClientHttpRequestFactory().apply {
-                    setConnectTimeout(pdlKlientProperties.connectTimeout)
-                    setReadTimeout(pdlKlientProperties.readTimeout)
-                },
-            ).build()
 }

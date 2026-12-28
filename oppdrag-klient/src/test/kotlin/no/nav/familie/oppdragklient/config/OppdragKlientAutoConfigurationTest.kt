@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.web.client.RestClient
 import java.net.URI
+import java.time.Duration
 
 class OppdragKlientAutoConfigurationTest {
     private val factory = mockFactory()
@@ -34,7 +35,7 @@ class OppdragKlientAutoConfigurationTest {
         // Arrange
         val token = "token-fra-provider"
         val hybridTokenSupplier = slot<() -> String?>()
-        every { factory.lagHybridRestKlient(any(), capture(hybridTokenSupplier)) } returns restClient
+        every { factory.lagHybridRestKlient(any(), any(), any(), capture(hybridTokenSupplier)) } returns restClient
 
         // Act
         applicationContextRunner()
@@ -52,9 +53,9 @@ class OppdragKlientAutoConfigurationTest {
                 ALLE_BEANS.forEach { navn ->
                     assertThat(context.beanFactory.getBeanDefinition(navn).isPrimary).isFalse()
                 }
-                verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
-                verify(exactly = 3) { factory.lagHybridRestKlient(SCOPE, any()) }
-                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE) }
+                verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+                verify(exactly = 3) { factory.lagHybridRestKlient(SCOPE, any(), any(), any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, any(), any()) }
                 assertThat(hybridTokenSupplier.captured.invoke()).isEqualTo(token)
             }
     }
@@ -69,9 +70,33 @@ class OppdragKlientAutoConfigurationTest {
             assertThat(context.getBeansOfType(SimuleringKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(SamhandlerKlient::class.java)).isEmpty()
             assertThat(context.getBeansOfType(AvstemmingKlient::class.java).keys).containsExactly("avstemmingMaskinKlient")
-            verify(exactly = 0) { factory.lagOboRestKlient(any(), any()) }
-            verify(exactly = 0) { factory.lagHybridRestKlient(any(), any()) }
-            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE) }
+            verify(exactly = 0) { factory.lagOboRestKlient(any(), any(), any(), any()) }
+            verify(exactly = 0) { factory.lagHybridRestKlient(any(), any(), any(), any()) }
+            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, any(), any()) }
+        }
+    }
+
+    @Test
+    fun `timeouter fra properties sendes til fabrikken`() {
+        // Arrange
+        val runner =
+            applicationContextRunner()
+                .withBean(KlientTokenProvider::class.java, { KlientTokenProvider { "token" } })
+                .withPropertyValues(
+                    "familie.felles.klient.oppdrag.connect-timeout=3s",
+                    "familie.felles.klient.oppdrag.read-timeout=11s",
+                    "familie.felles.klient.oppdrag.simulering-read-timeout=22s",
+                    "familie.felles.klient.oppdrag.avstemming-read-timeout=33s",
+                )
+        val connectTimeout = Duration.ofSeconds(3)
+
+        // Act
+        runner.run { context ->
+            // Assert
+            assertThat(context.startupFailure).isNull()
+            verify(exactly = 2) { factory.lagHybridRestKlient(SCOPE, Duration.ofSeconds(11), connectTimeout, any()) }
+            verify(exactly = 1) { factory.lagHybridRestKlient(SCOPE, Duration.ofSeconds(22), connectTimeout, any()) }
+            verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, Duration.ofSeconds(33), connectTimeout) }
         }
     }
 
@@ -143,8 +168,8 @@ class OppdragKlientAutoConfigurationTest {
                 assertThat(context.startupFailure).isNull()
                 assertThat(context.getBean<OppdragHybridKlient>()).isSameAs(egenKlient)
                 assertThat(context.getBeansOfType(SimuleringHybridKlient::class.java)).hasSize(1)
-                verify(exactly = 2) { factory.lagHybridRestKlient(SCOPE, any()) }
-                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE) }
+                verify(exactly = 2) { factory.lagHybridRestKlient(SCOPE, any(), any(), any()) }
+                verify(exactly = 1) { factory.lagMaskinTilMaskinRestKlient(SCOPE, any(), any()) }
             }
     }
 
@@ -165,8 +190,8 @@ class OppdragKlientAutoConfigurationTest {
 
     private fun mockFactory() =
         mockk<EntraIDRestClientFactory> {
-            every { lagHybridRestKlient(any(), any()) } returns restClient
-            every { lagMaskinTilMaskinRestKlient(any()) } returns restClient
+            every { lagHybridRestKlient(any(), any(), any(), any()) } returns restClient
+            every { lagMaskinTilMaskinRestKlient(any(), any(), any()) } returns restClient
         }
 
     private companion object {
